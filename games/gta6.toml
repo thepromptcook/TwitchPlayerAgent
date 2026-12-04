@@ -49,6 +49,31 @@ rsup    = { stick = "right", y = 1, seconds = 0.3, description = "right stick up
 rsdown  = { stick = "right", y = -1, seconds = 0.3, description = "right stick down: tilt the camera down" }
 rsleft  = { stick = "right", x = -1, seconds = 0.3, description = "right stick left: turn the camera left" }
 rsright = { stick = "right", x = 1, seconds = 0.3, description = "right stick right: turn the camera right" }
+# Hold any input: stays held until the same hold command again, or stop
+holda       = { button = "A", toggle = true, description = "hold the A button until repeated or stop" }
+holdb       = { button = "B", toggle = true, description = "hold the B button until repeated or stop" }
+holdx       = { button = "X", toggle = true, description = "hold the X button until repeated or stop" }
+holdy       = { button = "Y", toggle = true, description = "hold the Y button until repeated or stop" }
+holdlb      = { button = "LB", toggle = true, description = "hold the left bumper until repeated or stop" }
+holdrb      = { button = "RB", toggle = true, description = "hold the right bumper until repeated or stop" }
+holdlt      = { button = "LT", toggle = true, description = "hold the left trigger until repeated or stop" }
+holdrt      = { button = "RT", toggle = true, description = "hold the right trigger until repeated or stop" }
+holdls      = { button = "LS", toggle = true, description = "hold the left stick click until repeated or stop" }
+holdrs      = { button = "RS", toggle = true, description = "hold the right stick click until repeated or stop" }
+holdmenu    = { button = "MENU", toggle = true, description = "hold the Menu button until repeated or stop" }
+holdview    = { button = "VIEW", toggle = true, description = "hold the View button until repeated or stop" }
+holdup      = { button = "UP", toggle = true, description = "hold D-pad up until repeated or stop" }
+holddown    = { button = "DOWN", toggle = true, description = "hold D-pad down until repeated or stop" }
+holdleft    = { button = "LEFT", toggle = true, description = "hold D-pad left until repeated or stop" }
+holdright   = { button = "RIGHT", toggle = true, description = "hold D-pad right until repeated or stop" }
+holdlsup    = { stick = "left", y = 1, toggle = true, description = "hold the left stick up until repeated or stop" }
+holdlsdown  = { stick = "left", y = -1, toggle = true, description = "hold the left stick down until repeated or stop" }
+holdlsleft  = { stick = "left", x = -1, toggle = true, description = "hold the left stick left until repeated or stop" }
+holdlsright = { stick = "left", x = 1, toggle = true, description = "hold the left stick right until repeated or stop" }
+holdrsup    = { stick = "right", y = 1, toggle = true, description = "hold the right stick up until repeated or stop" }
+holdrsdown  = { stick = "right", y = -1, toggle = true, description = "hold the right stick down until repeated or stop" }
+holdrsleft  = { stick = "right", x = -1, toggle = true, description = "hold the right stick left until repeated or stop" }
+holdrsright = { stick = "right", x = 1, toggle = true, description = "hold the right stick right until repeated or stop" }
 # Shortcuts
 start     = { button = "MENU", description = "same as menu" }
 goforward   = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }

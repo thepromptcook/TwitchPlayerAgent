@@ -28,7 +28,9 @@ are in the README ("GTA 6 on Xbox").
   secondary shortcuts.** Buttons `a` `b` `x` `y` `lb` `rb` `lt` `rt` `ls` `rs` (stick clicks) `menu`
   `view`, the D-pad `up` `down` `left` `right`, and stick pushes `lsup` `lsdown` `lsleft` `lsright`
   (1 s / 0.6 s, a step of walking or steering) and `rsup` `rsdown` `rsleft` `rsright` (0.3 s, the
-  camera). Chat ignores case, so `RT` works. `test_docs.py` holds every controller game to this.
+  camera). Each also has `hold` + its name (`holdlt`, `holda`, `holdlsup`…), held until typed again
+  or `stop`; holds combine (`holdlt` + `holdrt` for a QTE). Chat ignores case, so `RT` works.
+  `test_docs.py` holds every controller game to this.
 - The terminal logs each with what it does on the pad: `INPUT lsleft: left stick left for 0.6s`.
 - Shortcuts that stay on until repeated or `stop` (a `release` command): `goforward`/`gobackward`/`goleftward`/
   `gorightward` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
@@ -39,7 +41,7 @@ are in the README ("GTA 6 on Xbox").
   `start` Menu, `handbrake` A for 0.6 s. `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback` push
   the right stick partway, tuned for turning; to turn further, raise their `seconds` or `x`.
 - Left out: the Xbox button (it would give chat the console's guide: settings, store, sign-out) and
-  holding a button (e.g. LB for the weapon wheel). Since the owner's rule, chat can pause (`menu`) and
+  pressing two inputs in the same instant (holding them works). Since the owner's rule, chat can pause (`menu`) and
   open the map (`view`); the AI notes tell the AI to avoid both unless chat clearly asks.
 - `[anarchy].max_queue = 10` (commands last up to a second, so the backlog stays short) and 5 s
   democracy rounds (Pokémon's 20 s is too slow for driving).

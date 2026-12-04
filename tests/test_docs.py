@@ -59,6 +59,12 @@ def test_every_game_loads_and_has_a_skill(game):
                 spec = commands.get(f"{side[0]}s{name}", {})
                 if (spec.get("stick"), spec.get("x", 0), spec.get("y", 0)) != (side, x, y) or "button" in spec:
                     wrong.append(f"{side[0]}s{name}")
-        assert not wrong, f"{game.name}: these must press their own input: {wrong}"
+        inputs = [b.lower() for b in PAD_BUTTONS] + [f"{s}s{d}" for s in "lr" for d in ("up", "down", "left", "right")]
+        what = lambda spec: {k: v for k, v in spec.items() if k in ("button", "stick", "x", "y")}  # noqa: E731
+        for n in inputs:  # ...and hold<input> holds that same input
+            hold = commands.get(f"hold{n}", {})
+            if not hold.get("toggle") or what(hold) != what(commands.get(n, {})):
+                wrong.append(f"hold{n}")
+        assert not wrong, f"{game.name}: these must press (or hold) their own input: {wrong}"
     skills = "\n".join(p.read_text(encoding="utf-8") for p in SKILLS.glob("*/SKILL.md"))
     assert f"games/{game.name}" in skills, f"Add a skill for {game.name}"

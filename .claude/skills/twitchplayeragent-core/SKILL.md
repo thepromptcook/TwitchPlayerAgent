@@ -45,7 +45,8 @@ read it before touching PyBoy, Windows behavior, OBS or the page, and don't undo
   `games/gta6.toml`) replace `[game].buttons` as the vocabulary (`Config.allowed_commands`) and
   need backend `gamepad` (or `log`). `PAD_BUTTONS` maps their button names to vgamepad's. The
   owner's rule: every controller input has a command named after itself (`a`, `rt`, D-pad `up`,
-  `lsup`...); function words like `jump` are secondary shortcuts. `test_docs.py` enforces it.
+  `lsup`...) and a `hold<input>` toggle; function words like `jump` are secondary shortcuts.
+  `test_docs.py` enforces it.
 - Renaming or removing a field breaks the owner's `config.toml`: tell them which line to change.
 
 ## Workflow

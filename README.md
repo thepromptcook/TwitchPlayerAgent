@@ -106,6 +106,8 @@ Xbox app on your PC forwards it to the console like a controller plugged into th
 Every input on the controller has a command named after itself (any case): `a` `b` `x` `y` `lb` `rb`
 `lt` `rt` `ls` `rs` (stick clicks) `menu` `view`, the D-pad `up` `down` `left` `right`, and stick
 pushes `lsup` `lsdown` `lsleft` `lsright` (move) and `rsup` `rsdown` `rsleft` `rsright` (camera).
+Put `hold` in front of any of them (`holdlt`, `holda`, `holdlsup`…) to keep it held until it's typed
+again or `stop`; holds combine, e.g. `holdlt` then `holdrt` for a quick-time event.
 Shortcuts by what they do: `jump` `crouch` `melee` `enter` `cover` `holster` `shoot` `handbrake`
 `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`, and `goforward`, `sprint`, `drive`, `reverse` and
 `aim`, which stay on until `stop`. Every command and its timing is in `games/gta6.toml`.
