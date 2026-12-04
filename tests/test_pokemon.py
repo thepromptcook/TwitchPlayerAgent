@@ -190,3 +190,11 @@ def test_the_story_drives_the_ai_and_it_cant_call_it_done():
     assert "travel_to Route 1" in enum and "done" not in enum and "fight" not in enum
     assert "<goal>Head north out of Pallet Town" in sent["messages"][0]["content"]
     assert kanto.map == 12  # it walked there
+
+
+def test_crossing_an_edge_lands_where_the_game_puts_you():
+    """Real values from the owner's cartridge: Route 3's north edge leads to Route 4 with y alignment
+    17 and x alignment 206 (-50). Taking the whole far edge as the arrival skipped Mt. Moon."""
+    assert world.arrive("up", (60, 0), 17, 206) == (10, 17)
+    assert world.arrive("down", (10, 17), 0, 50) == (60, 0)
+    assert world.arrive("right", (39, 12), 248, 0) == (0, 4)  # Pewter City east to Route 3: y - 8

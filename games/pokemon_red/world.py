@@ -45,7 +45,7 @@ class Header:
     height: int
     bank: int  # where its block layout is
     blocks: int
-    edges: dict[str, int]  # "up": the map that edge leads to
+    edges: dict[str, tuple[int, int, int]]  # "up": (the map that edge leads to, y alignment, x alignment)
     warps: list[tuple[int, int, int, int]]  # x, y, map ($FF: back outside), arrival warp there
 
 
@@ -66,8 +66,8 @@ def headers(rom: bytes) -> dict[int, Header]:
 
             bits, k, edges = at(9), 10, {}
             for d, bit in (("up", 8), ("down", 4), ("left", 2), ("right", 1)):
-                if bits & bit:
-                    edges[d] = at(k)
+                if bits & bit:  # the connection: map, strips, length, width, then the alignments
+                    edges[d] = (at(k), at(k + 7), at(k + 8))
                     k += 11
             objects = at(k) | at(k + 1) << 8
 
@@ -79,7 +79,7 @@ def headers(rom: bytes) -> dict[int, Header]:
         except IndexError:
             continue
     pallet = found.get(0)
-    if pallet is None or (pallet.width, pallet.height) != (20, 18) or pallet.edges.get("up") != 12:
+    if pallet is None or (pallet.width, pallet.height) != (20, 18) or pallet.edges.get("up", (0,))[0] != 12:
         return {}
     return found
 
@@ -236,16 +236,33 @@ def resolve(rom: bytes, number: int, to: int) -> int | None:
     return next((s for s in sources if s in OUTDOORS), sources[0] if sources else None)
 
 
+def arrive(d: str, cell: tuple[int, int], y_align: int, x_align: int) -> tuple[int, int]:
+    """Where crossing an edge from `cell` lands in the next map (home/overworld.asm, CheckMapConnections):
+    north/south, y becomes the alignment and x moves by the other; west/east the other way round."""
+    x, y = cell
+    signed = lambda v: v - 256 if v > 127 else v
+    if d in ("up", "down"):
+        return signed((x + x_align) & 0xFF), y_align
+    return x_align, signed((y + y_align) & 0xFF)
+
+
 def exits_from(rom: bytes, number: int, walls: Walls, starts: set, last_map: int | None = None):
     """The ways out of a map that can be walked to from `starts`: [(hop, next map, arrival)], hop
-    ("edge", direction) or ("warp", x, y); arrival says where in the next map one comes in."""
+    ("edge", direction) or ("warp", x, y); arrival says where in the next map one comes in: a
+    warp there, or the steps an edge crossing lands on (Route 4's halves are apart: Mt. Moon)."""
     h = headers(rom)[number]
     doors = {(x, y) for x, y, _, _ in h.warps}
     reached = walls.reach(starts, doors - starts) if walls else None
     found = []
-    for d, to in h.edges.items():
-        if reached is None or walls.edge(d) & reached:
+    for d, (to, y_align, x_align) in h.edges.items():
+        if reached is None:
             found.append((("edge", d), to, ("edge", OPPOSITE[d])))
+            continue
+        there = map_walls(rom, to)
+        lands = frozenset(arrive(d, cell, y_align, x_align) for cell in walls.edge(d) & reached)
+        lands = frozenset(c for c in lands if there is None or there.open(c))
+        if lands:
+            found.append((("edge", d), to, ("cells", lands)))
     for x, y, to, arrival in h.warps:
         near = {(x + dx, y + dy) for dx, dy in DIRECTIONS.values()} | {(x, y)}
         lead = last_map if to == OUTSIDE and last_map is not None else resolve(rom, number, to)
@@ -261,7 +278,9 @@ def _exits_after(rom: bytes, number: int, arrival: tuple):
         return []
     if arrival[0] == "warp":
         starts = {h.warps[arrival[1]][:2]} if arrival[1] < len(h.warps) else set()
-    else:
+    elif arrival[0] == "cells":
+        starts = set(arrival[1])
+    else:  # an edge, where the walls couldn't be read: anywhere along it
         starts = walls.edge(arrival[1]) if walls else set()
     if walls is not None and not starts:
         return []

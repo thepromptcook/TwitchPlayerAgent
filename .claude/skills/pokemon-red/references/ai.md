@@ -34,7 +34,9 @@
   way down. `Grid` reads the current map from memory, border included (the next map's strip is
   there, so a path can cross an edge); `MapWalls` reads any map from the cartridge. Routes
   (`route`) go over (map, arrival) nodes and only take exits reachable from where you arrive:
-  Route 2's halves meet only through Viridian Forest. Walking re-plans every step around people
+  Route 2's halves meet only through Viridian Forest. An edge crossing lands where
+  `CheckMapConnections` puts you (`arrive`: north/south y = the connection's y alignment, x += its x
+  alignment; west/east the other way): taking the whole far edge skipped Mt. Moon via Route 4. Walking re-plans every step around people
   and learns a move that bumps (cave tile pairs aren't modelled). `through` handles doormats
   (push toward the edge) and arriving on a warp (step off and back on).
 - `menus.py`: options are found by their words on screen and the cursor `▶` moved next to them;
@@ -47,7 +49,12 @@
   places each offers. Detailed through Misty; later steps are guidance only (no Cut or Surf yet).
 - `data.py`: map, move, species, item and sprite names; `LEADERS` in `ram.py` names gym leaders.
 
-## Checking it (the real game hasn't run any of this in a test)
+## Checking it
+- Checked on the owner's real cartridge (no emulator; a script over the ROM bytes): the map
+  headers, tileset table and move table self-checks pass; walls drawn for Pallet Town, Red's
+  house and Oak's lab match the game; routes Viridian→Pewter go through Viridian Forest, Pewter→
+  Cerulean through Mt. Moon, Cerulean→Vermilion through the Underground Path; every gym leader's
+  sprite matches `LEADERS`. Memory addresses are from wram.asm, not yet seen on a running game.
 - `tests/pokemon_world.py` is a tiny Kanto: a cartridge laid out where Red keeps things and
   memory that moves the player like the game. `tests/test_pokemon.py` walks Red's house to
   Viridian City through a gate, goes to Oak, fights with the best move, and runs the engine on

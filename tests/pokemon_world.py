@@ -51,9 +51,12 @@ def cartridge() -> bytes:
         blocks_at = objects + 2 + 4 * len(warps) + 2
         data = bytearray([tileset, len(rows), len(rows[0]), blocks_at & 0xFF, blocks_at >> 8, 0, 0, 0, 0,
                           sum(bit for d, bit in (("up", 8), ("down", 4), ("left", 2), ("right", 1)) if d in edges)])
-        for d in ("up", "down", "left", "right"):
+        for d in ("up", "down", "left", "right"):  # map, strips (unused here), y and x alignment, window
             if d in edges:
-                data += bytes([edges[d]] + [0] * 10)
+                other = MAPS[edges[d]][1]
+                y_align = {"up": 2 * len(other) - 1}.get(d, 0)
+                x_align = {"left": 2 * len(other[0]) - 1}.get(d, 0)
+                data += bytes([edges[d], 0, 0, 0, 0, 0, 0, y_align, x_align, 0, 0])
         data += bytes([objects & 0xFF, objects >> 8])
         data += bytes([1, len(warps)]) + b"".join(bytes([y, x, arrival, to]) for x, y, to, arrival in warps) + bytes([0, 0])
         data += blocks
