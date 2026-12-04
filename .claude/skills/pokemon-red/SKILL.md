@@ -64,7 +64,8 @@ The sources don't say, so these are this project's choices (keep them configurab
   way out to <town>", the nearest of each) walks to the side of the target nearest by path
   (`steps_away`, so not round the back of a table), avoiding people and other exits, and taps
   toward it to face it; an exit it walks onto and through; people who walk off are aimed at again
-  (three tries). `run_away` picks RUN until `D057` is 0. Oak in his lab is hidden until he walks
+  (three tries); its description and `ai_notes` keep it for named targets (the 9b answered
+  "go all the way left" with go_to a girl). `run_away` picks RUN until `D057` is 0. Oak in his lab is hidden until he walks
   you there (after you step toward Route 1's grass), so before that he isn't a target.
 - `test_pokemon_leaves_the_house_from_anywhere_inside` simulates Red's house (2F and 1F, the
   real exits, made-up furniture) and leaves from every tile; `OaksLab` in `tests/test_agent.py`

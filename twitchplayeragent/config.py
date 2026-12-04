@@ -25,9 +25,10 @@ class GameConfig:
     ai_notes: str = (
         "Original Game Boy game. Each press is one tap: a tap of a direction only turns the player "
         "if they face another way, otherwise moves one tile, so to walk, use the walk skills (each "
-        "walks one tile, turning first; \"walk up 5\" is walk_up five times). To reach someone or "
-        "something, or to go through a door or stairs, use go_to with a target from the status: it "
-        "finds the way and faces them, then A talks to them. A moves on through text and confirms "
+        "walks one tile, turning first; \"walk up 5\" is walk_up five times, \"all the way left\" is "
+        "walk_left until it's blocked). When the goal or chat names someone or something to reach, "
+        "or a door or stairs, use go_to with that target from the status: it finds the way and faces "
+        "them, then A talks to them. A direction alone is never a go_to. A moves on through text and confirms "
         "menu choices, B cancels or goes back, and start opens the menu. To get out of a building "
         "(a house, a lab, a Pokémon Center), use leave_building, which finds the way out by itself "
         "from anywhere inside. Chat may say things like \"walk into the tall grass\", \"use "

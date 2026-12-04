@@ -218,7 +218,8 @@ def leave_building(game):
 
 
 @skill("walk next to someone or something and face them (then A talks to them or picks it up), or "
-       "walk through a door, stairs or exit; it finds the way around walls and people by itself",
+       "walk through a door, stairs or exit; it finds the way around walls and people by itself. Only "
+       "for someone or something the goal or chat names: a direction (\"go left\") is the walk skills",
        seconds=60, targets=lambda game: list(places(game)))
 def go_to(game, target):
     """The owner's 9b stopped 5 tiles short of Oak: it couldn't see him, nor count tiles to him."""
