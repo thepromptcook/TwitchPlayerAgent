@@ -56,6 +56,8 @@ The sources don't say, so these are this project's choices (keep them configurab
 - Skills read memory instead of the screen (closed loops): `walk_*` walk one tile (two taps at most:
   the first may only turn the player) and say where that left them; the owner's 9b wrote "walk up
   5" as walk_up five times, so one tile each is what small models expect;
+  `walk_*_all_the_way` keep going until blocked, a map change or the way out ("go all the way
+  left" took a ~4 s decision per tile);
   `leave_building` takes the nearest way outside (else the stairs), walks there with a
   breadth-first path that learns walls and people by bumping, then goes through (stairs on
   stepping in; a doormat at the map's edge needs a push toward the edge; an exit the player stands

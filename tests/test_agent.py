@@ -460,3 +460,12 @@ def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     assert len(client.calls) == 3 and not e.queue
+
+
+def test_pokemon_walks_all_the_way_in_one_step():
+    """'go all the way left' took the owner's 9b a decision per tile."""
+    skills = load_skills("games/pokemon_red.py")[0]
+    game = Game(Room(), Screen(), threading.Event(), 10)
+    game.wait = lambda seconds: None
+    assert run_skill(skills["walk_right_all_the_way"], game) == (
+        "walked 3 tiles, then blocked: something is in the way right of x 6, y 6")

@@ -301,3 +301,33 @@ def walk_left(game):
 @skill("one tile right (x gets bigger), turning first if needed; repeat it to walk further", seconds=3)
 def walk_right(game):
     return _walk(game, "right")
+
+
+def _walk_far(game, direction: str) -> str:
+    """One way until something stops the player: "go all the way left" took the 9b a decision per
+    tile, about 4 s each."""
+    for moved in range(30):
+        ended = _walk(game, direction)
+        if not ended.startswith("now at") or "on the way out" in ended:
+            return f"walked {moved} tiles, then {ended}" if moved else ended
+    return f"walked 30 tiles, {ended}"
+
+
+@skill("walk up until something blocks the way (a wall, a person, the map's end), a door or the way out", seconds=30)
+def walk_up_all_the_way(game):
+    return _walk_far(game, "up")
+
+
+@skill("walk down until something blocks the way (a wall, a person, the map's end), a door or the way out", seconds=30)
+def walk_down_all_the_way(game):
+    return _walk_far(game, "down")
+
+
+@skill("walk left until something blocks the way (a wall, a person, the map's end), a door or the way out", seconds=30)
+def walk_left_all_the_way(game):
+    return _walk_far(game, "left")
+
+
+@skill("walk right until something blocks the way (a wall, a person, the map's end), a door or the way out", seconds=30)
+def walk_right_all_the_way(game):
+    return _walk_far(game, "right")
