@@ -89,7 +89,8 @@ position and HP, read from the emulator; GTA's route on the minimap), sees the s
   separately from a claude.ai subscription; the default model, `claude-haiku-5-5`, is the cheapest.
   Screenshots cost more: GTA sends one every 3 s while the AI plays.
 - **`"ollama"`** (free, on your own GPU): install [Ollama](https://ollama.com), then
-  `ollama pull qwen3.5:27b` (17 GB; fits a 24 GB card such as an RTX 4090; it reads screenshots).
+  `ollama pull qwen3.5:27b` (17 GB, for a 24 GB card). On an 8 GB card such as a laptop RTX 4070,
+  pull `qwen3.5:9b` and set `model = "qwen3.5:9b"`. Every size reads screenshots.
 
 Skills are Python in `games/` (`games/pokemon_red.py`, `games/gta6.py`), one file per game.
 

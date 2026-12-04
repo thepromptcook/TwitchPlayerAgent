@@ -28,7 +28,8 @@ plays on its own). A failed call is logged and the game left as it is.
   effort low; needs `ANTHROPIC_API_KEY` (billed apart from claude.ai).
 - `ollama`: stdlib POST `{ollama_url}/api/chat`, `format` = the schema, `think: false`,
   `stream: false`, `keep_alive: "30m"`, temperature 0.3, the picture in `images`. Default
-  `qwen3.5:27b` (reads images; 17 GB, fits the owner's 24 GB RTX 4090).
+  `qwen3.5:27b` (17 GB, a 24 GB card); every qwen3.5 size reads images. The owner's laptop has an
+  8 GB RTX 4070: `qwen3.5:9b` (6.6 GB), or `qwen3.5:4b` (3.3 GB) if that's slow.
 - `unavailable(cfg)` returns a one-line fix (package, key, Ollama down, model not pulled, a model
   that can't read images per `/api/show` capabilities): the CLI exits with it at start; `!mode ai`
   uses `check_server=False` so chat never waits on the network.
