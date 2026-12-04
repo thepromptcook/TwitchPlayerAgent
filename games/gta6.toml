@@ -16,7 +16,7 @@ ai_notes = """Grand Theft Auto VI story mode on an Xbox (Default control scheme)
 (Vice City and surroundings). The character walks, runs, drives, takes cover and fights; while \
 aiming, the target locks on. Commands described as on/off or "until stop" stay active until \
 repeated or until stop, so turn them off when chat moves on. Commands are named after the \
-controller input (a, rt, up is the D-pad, lsup pushes the left stick up); words like jump or drive \
+controller input (a, rt, up is the D-pad, lsup pushes the left stick up, lsclick clicks it); words like jump or drive \
 are shortcuts. Avoid menu and view unless chat clearly asks: they pause the game or open the map. \
 Chat may say things like \
 "steal that car", "drive to the beach", "shoot him" or "run away"."""
@@ -33,8 +33,8 @@ lb      = { button = "LB", description = "the left bumper: holster or draw the w
 rb      = { button = "RB", description = "the right bumper: take cover" }
 lt      = { button = "LT", description = "the left trigger, briefly: aim (on foot) or brake (in a car)" }
 rt      = { button = "RT", description = "the right trigger, briefly: shoot once (on foot) or accelerate (in a car)" }
-ls      = { button = "LS", description = "click the left stick: run" }
-rs      = { button = "RS", description = "click the right stick" }
+lsclick = { button = "LS", description = "click the left stick: run" }
+rsclick = { button = "RS", description = "click the right stick" }
 menu    = { button = "MENU", description = "the Menu button: pause menu" }
 view    = { button = "VIEW", description = "the View button: the map" }
 up      = { button = "UP", description = "D-pad up" }
@@ -58,8 +58,8 @@ holdlb      = { button = "LB", toggle = true, description = "hold the left bumpe
 holdrb      = { button = "RB", toggle = true, description = "hold the right bumper until repeated or stop" }
 holdlt      = { button = "LT", toggle = true, description = "hold the left trigger until repeated or stop" }
 holdrt      = { button = "RT", toggle = true, description = "hold the right trigger until repeated or stop" }
-holdls      = { button = "LS", toggle = true, description = "hold the left stick click until repeated or stop" }
-holdrs      = { button = "RS", toggle = true, description = "hold the right stick click until repeated or stop" }
+holdlsclick = { button = "LS", toggle = true, description = "hold the left stick click until repeated or stop" }
+holdrsclick = { button = "RS", toggle = true, description = "hold the right stick click until repeated or stop" }
 holdmenu    = { button = "MENU", toggle = true, description = "hold the Menu button until repeated or stop" }
 holdview    = { button = "VIEW", toggle = true, description = "hold the View button until repeated or stop" }
 holdup      = { button = "UP", toggle = true, description = "hold D-pad up until repeated or stop" }

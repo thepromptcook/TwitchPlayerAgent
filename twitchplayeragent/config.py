@@ -137,7 +137,9 @@ def describe_command(spec: dict) -> str:
     parts = []
     if "button" in spec:
         b = spec["button"]
-        parts.append(f"D-pad {b.lower()}" if b in ("UP", "DOWN", "LEFT", "RIGHT") else b)
+        names = {"LS": "left stick click", "RS": "right stick click", "UP": "D-pad up", "DOWN": "D-pad down",
+                 "LEFT": "D-pad left", "RIGHT": "D-pad right"}
+        parts.append(names.get(b, b))
     if "stick" in spec:
         x, y = float(spec.get("x", 0)), float(spec.get("y", 0))
         push = [word + ("" if abs(v) == 1 else f" {abs(v):.0%}")

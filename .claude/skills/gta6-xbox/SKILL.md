@@ -25,7 +25,7 @@ are in the README ("GTA 6 on Xbox").
 
 ## How the commands are mapped
 - **The owner's rule: every controller input has a command named after itself; function words are
-  secondary shortcuts.** Buttons `a` `b` `x` `y` `lb` `rb` `lt` `rt` `ls` `rs` (stick clicks) `menu`
+  secondary shortcuts.** Buttons `a` `b` `x` `y` `lb` `rb` `lt` `rt` `lsclick` `rsclick` `menu`
   `view`, the D-pad `up` `down` `left` `right`, and stick pushes `lsup` `lsdown` `lsleft` `lsright`
   (1 s / 0.6 s, a step of walking or steering) and `rsup` `rsdown` `rsleft` `rsright` (0.3 s, the
   camera). Each also has `hold` + its name (`holdlt`, `holda`, `holdlsup`…), held until typed again

@@ -52,14 +52,14 @@ def test_example_config_shows_every_field_at_its_default():
 def test_every_game_loads_and_has_a_skill(game):
     commands = load_config([ROOT / "config.example.toml", game]).game.commands
     if commands:  # the owner's rule: every controller input has a command named after itself
-        wrong = [b.lower() for b in PAD_BUTTONS if commands.get(b.lower(), {}).get("button") != b
-                 or "stick" in commands.get(b.lower(), {})]
+        buttons = {{"LS": "lsclick", "RS": "rsclick"}.get(b, b.lower()): b for b in PAD_BUTTONS}
+        wrong = [n for n, b in buttons.items() if commands.get(n, {}).get("button") != b or "stick" in commands.get(n, {})]
         for name, (x, y) in {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}.items():
             for side in ("left", "right"):
                 spec = commands.get(f"{side[0]}s{name}", {})
                 if (spec.get("stick"), spec.get("x", 0), spec.get("y", 0)) != (side, x, y) or "button" in spec:
                     wrong.append(f"{side[0]}s{name}")
-        inputs = [b.lower() for b in PAD_BUTTONS] + [f"{s}s{d}" for s in "lr" for d in ("up", "down", "left", "right")]
+        inputs = list(buttons) + [f"{s}s{d}" for s in "lr" for d in ("up", "down", "left", "right")]
         what = lambda spec: {k: v for k, v in spec.items() if k in ("button", "stick", "x", "y")}  # noqa: E731
         for n in inputs:  # ...and hold<input> holds that same input
             hold = commands.get(f"hold{n}", {})
