@@ -241,5 +241,7 @@ def run_skill(chosen: Skill, game: Game) -> str:
     finally:
         try:
             game.hold()
-        except NotImplementedError:
+        except NotImplementedError:  # a backend that can't hold had nothing held
             pass
+        except Exception:  # letting go must never stop the engine
+            log.exception("Couldn't let go of the controller after %s", chosen.name)

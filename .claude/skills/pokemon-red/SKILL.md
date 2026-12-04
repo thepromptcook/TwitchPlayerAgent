@@ -39,15 +39,23 @@ The sources don't say, so these are this project's choices (keep them configurab
 ## AI mode
 - `[game].ai_notes` (the default in `config.py`) is the only game text in the prompt: tap
   semantics, what A, B and Start do, example requests. Keep it about inputs, not walkthroughs.
-- `games/pokemon_red.py` (`[game].skills`, the default): `state` reads the emulator's RAM (pret/
-  pokered addresses: map `D35E`, x `D362`, y `D361`, battle `D057`, party `D163`, lead HP `D16C`,
-  level `D18C`, max HP `D18D`, badges `D356`), so the planner knows the map, position, battle and
-  HP. `walk_*` tap a direction until the position stops changing (two still taps: the first may
-  only turn the player) or the map changes, up to 12 tiles. `run_away` picks RUN and presses A
-  until `D057` is 0. Both read memory instead of the screen: the pattern for closed-loop skills.
-- Single taps were the owner's first problem: the 9b planned "up left", which only turned the
-  player, and repeated it every 10 s. Hence the walk skills, `ai_notes` explaining taps, and
-  deciding again right after the steps when there's a goal.
+- `games/pokemon_red.py` (`[game].skills`, the default) reads the emulator's RAM (pret/pokered
+  `wram.asm`: map `D35E`, y `D361`, x `D362`, last map `D365`, map height/width in blocks
+  `D368`/`D369` (a block is 2x2 steps), warps `D3AE` + 4 bytes each from `D3AF` (y, x, warp,
+  map; map `FF` = outside), battle `D057`, party `D163`, lead HP `D16C`, level `D18C`, max HP
+  `D18D`, badges `D356`). `state`: the map's name (towns 0-10, routes 12-36, Pallet's buildings
+  37-40), position, every exit and where it leads, battle, HP, badges.
+- Skills read memory instead of the screen (closed loops): `walk_*` tap until the position stops
+  changing (two still taps: the first may only turn the player) or the map changes;
+  `leave_building` takes the nearest way outside (else the stairs), walks there with a
+  breadth-first path that learns walls and people by bumping, then goes through (stairs on
+  stepping in; a doormat at the map's edge needs a push toward the edge; an exit the player stands
+  on needs stepping off and back on), floor by floor. `run_away` picks RUN until `D057` is 0.
+- `test_pokemon_leaves_the_house_from_anywhere_inside` simulates Red's house (2F and 1F, the
+  real exits, made-up furniture) and leaves from every tile; the real game hasn't checked it yet.
+- The owner's first local tests (qwen3.5:9b, goal "walk out of the house"): single taps only
+  turned the player, it misread the doormat as a top-left door and took the stairs up. Hence the
+  walk skills, `leave_building`, the exits in `state`, and `ai_notes` naming them.
 - With `[ai] screenshots` (on by default) the planner also gets the screen, scaled 4x. Blind, the
   owner's first test (qwen3.5:9b, goal "walk out of the house") walked right into a wall over and over.
 

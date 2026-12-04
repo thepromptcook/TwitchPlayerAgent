@@ -117,8 +117,8 @@ def test_pokemon_reads_memory_and_runs_from_battles():
     ram = {0xD35E: 12, 0xD362: 5, 0xD361: 9, 0xD057: 1, 0xD163: 2, 0xD18C: 9, 0xD16D: 23, 0xD18E: 27, 0xD356: 0b11}
     backend = FakeMemory(ram)
     game = Game(backend, Screen(), threading.Event(), 15)
-    assert state(game) == ("Map 12, x 5, y 9, in a wild battle. 2 Pokémon, the first level 9 with 23/27 HP. "
-                           "Badges: 2.")
+    assert state(game) == ("In Route 1 at x 5, y 9 (x grows to the right, y downward). Exits: none. In a "
+                           "wild battle. 2 Pokémon, the first level 9 with 23/27 HP. Badges: 2.")
     game.wait, game.fps = lambda seconds: None, 1000  # no real waiting in a test
     assert run_skill(skills["run_away"], game) == "got away"
     assert backend.pressed == ["down", "right", "a", "a"]
@@ -210,3 +210,73 @@ def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     assert len(client.calls) >= 2  # not one per 10 s window
+
+
+def test_skills_on_the_real_pyboy_backend_end_cleanly():
+    """The owner's crash: PyBoyBackend.hold was an int (frames), so letting go after a skill raised."""
+    from twitchplayeragent.backends import PyBoyBackend
+    from twitchplayeragent.config import PyBoyConfig
+
+    game = Game(PyBoyBackend(PyBoyConfig()), Screen(), threading.Event(), 1)
+    assert run_skill(Skill("walk", "", lambda game: "walked 2 tiles"), game) == "walked 2 tiles"
+
+
+class RedsHouse(LogBackend):
+    """Red's house as Pokémon Red stores it: 2F and 1F are 4x4 blocks (8x8 steps), the stairs at
+    x 7, y 1 on both floors, the doormat at x 2-3, y 7 on 1F (from pret/pokered), furniture made up.
+    Like the game: a tap toward another way only turns the player, stairs warp when stepped on, the
+    doormat needs a push down off the map's edge."""
+
+    WALLS = {38: {(0, 1), (1, 1), (2, 1), (3, 5), (4, 5), (0, 6), (0, 7), (6, 6), (6, 7)},
+             37: {(0, 1), (1, 1), (3, 1), (3, 4), (4, 4), (3, 5), (4, 5), (5, 4)}}  # 5, 4: Mom
+    EXITS = {38: [(7, 1, 37)], 37: [(2, 7, 0xFF), (3, 7, 0xFF), (7, 1, 38)]}
+
+    def __init__(self, map_id, x, y):
+        super().__init__()
+        self.map, self.x, self.y, self.facing = map_id, x, y, "down"
+
+    def memory(self, address):
+        exits = self.EXITS.get(self.map, [])
+        fields = {0xD35E: self.map, 0xD362: self.x, 0xD361: self.y, 0xD365: 0, 0xD368: 4, 0xD369: 4,
+                  0xD3AE: len(exits)}
+        if 0xD3AF <= address < 0xD3AF + 4 * len(exits):
+            n, field = divmod(address - 0xD3AF, 4)
+            x, y, to = exits[n]
+            return (y, x, 1, to)[field]
+        return fields.get(address, 0)
+
+    def press(self, command):
+        super().press(command)
+        if self.map == 0 or command not in ("up", "down", "left", "right"):
+            return
+        if command != self.facing:
+            self.facing = command
+            return
+        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[command]
+        x, y = self.x + dx, self.y + dy
+        if not (0 <= x < 8 and 0 <= y < 8):
+            if (self.x, self.y, 0xFF) in self.EXITS[self.map]:
+                self.map, self.x, self.y = 0, 5, 6  # out the door into Pallet Town
+            return
+        if (x, y) not in self.WALLS[self.map]:
+            self.x, self.y = x, y
+            stairs = [to for ex, ey, to in self.EXITS[self.map] if (ex, ey) == (x, y) and to != 0xFF]
+            if stairs:
+                self.map = stairs[0]  # arrive on the other floor's stairs
+
+
+def test_pokemon_leaves_the_house_from_anywhere_inside():
+    skills, state = load_skills("games/pokemon_red.py")
+    house = RedsHouse(37, 6, 6)
+    assert state(Game(house, Screen(), threading.Event(), 5)).startswith(
+        "In Red's house 1F at x 6, y 6 (x grows to the right, y downward). Exits: x 2, y 7 to outside, "
+        "Pallet Town; x 3, y 7 to outside, Pallet Town; x 7, y 1 to Red's house 2F. Not in a battle.")
+    for floor in (38, 37):
+        for x in range(8):
+            for y in range(8):
+                if (x, y) in RedsHouse.WALLS[floor]:
+                    continue
+                house = RedsHouse(floor, x, y)
+                game = Game(house, Screen(), threading.Event(), 90)
+                game.wait = lambda seconds: None
+                assert run_skill(skills["leave_building"], game) == "outside, in Pallet Town", (floor, x, y)

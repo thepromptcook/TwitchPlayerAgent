@@ -157,8 +157,8 @@ class PyBoyBackend(Backend):
 
     def __init__(self, cfg: PyBoyConfig, hold_frames: int = 2, release_frames: int = 2) -> None:
         self.cfg = cfg
-        self.hold = max(1, hold_frames)
-        self.total = self.hold + max(0, release_frames)
+        self.hold_frames = max(1, hold_frames)  # not `hold`: that's Backend.hold()
+        self.total = self.hold_frames + max(0, release_frames)
         self._jobs: queue.Queue[tuple[str, threading.Event]] = queue.Queue()
         self._running = threading.Event()
         self._pyboy = None
@@ -236,7 +236,7 @@ class PyBoyBackend(Backend):
                 self._publish(pyboy)
                 if job is not None:
                     frame += 1
-                    if frame == self.hold:
+                    if frame == self.hold_frames:
                         pyboy.button_release(job[0])
                     if frame >= self.total:
                         job[1].set()

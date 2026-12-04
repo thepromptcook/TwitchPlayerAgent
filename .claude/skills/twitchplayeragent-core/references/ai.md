@@ -40,7 +40,7 @@ a step). A failed call is logged and the game left as it is.
 ## Skills (`agent.py`, files in `games/`)
 - A skills file (`[game].skills`, Python, loaded by path with `load_skills`) holds functions marked
   `@skill("what it does, for the planner", seconds=20)` and may define `state(game) -> str`.
-  Pokémon: `state` from RAM, `walk_up`/`walk_down`/`walk_left`/`walk_right`, `run_away`; GTA: minimap route reading + `drive_route`,
+  Pokémon: `state` from RAM (map, position, exits), `walk_*`, `leave_building`, `run_away`; GTA: minimap route reading + `drive_route`,
   `run_route`, `shoot_nearest`, `pick_lock`. Skill names must not clash with commands.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`, any order), `press(*commands)` in
   chat words, `hold(buttons={"RT": 0.8}, sticks={"left": (x, y)})` (exactly these, gamepad and log),

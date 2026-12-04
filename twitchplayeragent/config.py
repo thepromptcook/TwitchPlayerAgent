@@ -27,7 +27,8 @@ class GameConfig:
         "if they face another way, otherwise moves one tile, so to walk, use the walk skills "
         "(they keep going until something blocks the way). A moves on through text and confirms "
         "menu choices, B cancels or goes back, and start opens the menu. Doors and stairs take "
-        "you to another map. Chat may say things like \"walk into the tall grass\", \"use "
+        "you to another map; to get out of a building (a house, a lab, a Pokémon Center), use "
+        "leave_building, which finds the way out by itself from anywhere inside. Chat may say things like \"walk into the tall grass\", \"use "
         "thunderbolt\" or \"run away\"."
     )
     commands: dict[str, dict] = field(default_factory=dict)
