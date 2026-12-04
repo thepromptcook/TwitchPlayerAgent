@@ -44,6 +44,23 @@ are in the README ("GTA 6 on Xbox").
 - AI mode: the prompt lists every command (its `description`, or what it sends), and `ai_notes`
   says what each input does in GTA. It can't see the screen, so explicit commands work best.
 
+## AI mode (option 4: the planner and skills)
+- `games/gta6.toml` turns it on: `skills = "games/gta6.py"`, `capture = "Xbox"` (the planner and
+  skills see the Xbox app's window), `[ai] screenshots = true`, `window_seconds = 3`.
+- `games/gta6.py`: `route_angle(frame)` finds the GPS line near the player on the minimap (pixels
+  close to `ROUTE_COLORS` inside `MINIMAP`, every third pixel, a ring around the arrow) and returns
+  its direction, 0 = the camera's way. `drive_route` steers toward it with RT eased in turns,
+  `run_route` pushes the stick that way with LS held, both until no route for 2 s or 20 s pass.
+  `shoot_nearest` holds LT (the game locks on) and fires 5 shots. `pick_lock` sweeps the right
+  stick around in 10° steps. `state` tells the planner which way the route goes.
+- The capture grabs screen pixels: the Xbox app's window must be visible, not minimized or covered
+  (it already has to be in front for the controller). If it can't, the log says why once.
+- Unverified until the owner sends screenshots: `MINIMAP` and `ROUTE_COLORS` are guesses from
+  earlier GTA games, and the lock minigame's screen. Tune them in `games/gta6.py`; the planner's
+  state line ("No GPS route…") and `INPUT`/`SKILL` log lines show whether they work.
+- Each decision sends a screenshot (about 700 image tokens with Claude) every 3 s while AI mode
+  is on and there's chat or a goal; raise `window_seconds` to spend less.
+
 ## Gameplay the owner described
 - Locked car: `y`, `y` again to slim jim it, then a lock minigame: hold the right stick at the angle
   shown, `holdrs<degrees>`. A new `holdrs…` replaces the old angle, so chat can sweep (`holdrs90`,

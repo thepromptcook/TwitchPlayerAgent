@@ -11,6 +11,7 @@ import signal
 import sys
 import threading
 
+from .agent import Screen, WindowCapture
 from .backends import make_backend
 from .chat import StdinChat, TwitchIrcChat
 from .config import load_config
@@ -83,19 +84,27 @@ def main(argv: list[str] | None = None) -> None:
         problem = unavailable(cfg)
         if problem:
             raise SystemExit(f"AI mode is on in your config, but {problem}")
-        log.info("AI mode: %s (%s) reads chat every %gs and picks the presses",
-                 model_name(cfg), cfg.ai.provider, cfg.ai.window_seconds)
+        log.info("AI mode: %s (%s) decides every %gs%s", model_name(cfg), cfg.ai.provider,
+                 cfg.ai.window_seconds, ", seeing the screen" if cfg.ai.screenshots else "")
 
     chat = StdinChat() if args.stdin else TwitchIrcChat(cfg.twitch.channel)
     backend = make_backend(cfg)
+    # What AI mode sees: a window on this PC (Xbox Remote Play), or the frames the backend draws
+    screen = Screen(WindowCapture(cfg.game.capture).grab if cfg.game.capture else None)
     overlay = None
     if cfg.overlay.enabled:
         overlay = Overlay(cfg.overlay.port, cfg.overlay.audio)
         overlay.start()
-        backend.on_frame = overlay.set_frame
         if cfg.overlay.audio:
             backend.on_audio = overlay.add_audio
-    engine = Engine(cfg, overlay)
+
+    def on_frame(width: int, height: int, rgba: bytes) -> None:
+        screen.set(width, height, rgba)
+        if overlay is not None:
+            overlay.set_frame(width, height, rgba)
+
+    backend.on_frame = on_frame
+    engine = Engine(cfg, overlay, screen)
     backend.start()
     stop = threading.Event()
     if args.stdin:

@@ -10,7 +10,8 @@ from conftest import gta_cfg, make_cfg, msg
 from twitchplayeragent.backends import LogBackend
 from twitchplayeragent.config import Config
 from twitchplayeragent.engine import Engine
-from twitchplayeragent.llm import Planner, format_chat, unavailable
+from twitchplayeragent.agent import Frame, load_skills
+from twitchplayeragent.llm import TOOL_NAME, Planner, format_chat, unavailable
 from twitchplayeragent.modes import Mode
 
 
@@ -26,7 +27,7 @@ class FakeClient:
         answer = self.answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
-        block = SimpleNamespace(type="tool_use", name="press_buttons", input=answer)
+        block = SimpleNamespace(type="tool_use", name=TOOL_NAME, input=answer)
         return SimpleNamespace(stop_reason="tool_use", content=[block])
 
 
@@ -36,17 +37,31 @@ def ai_cfg(**ai):
 
 def test_the_ai_only_knows_the_games_commands():
     pokemon = Planner(Config())
-    assert pokemon.schema["properties"]["presses"]["items"]["enum"] == ["a", "b", "down", "left", "right", "start", "up"]
+    assert pokemon.schema["properties"]["steps"]["items"]["enum"] == ["a", "b", "down", "left", "right", "start", "up"]
     assert pokemon.tool["strict"] is True and pokemon.tool["input_schema"] is pokemon.schema
     gta = Planner(gta_cfg())
     angles = {"ls", "rs", "holdls", "holdrs"}  # chat-only: they need a direction like ls45
-    assert set(gta.schema["properties"]["presses"]["items"]["enum"]) == set(gta.cfg.game.commands) - angles
+    assert set(gta.schema["properties"]["steps"]["items"]["enum"]) == set(gta.cfg.game.commands) - angles
     assert "- drive: accelerate on/off" in gta.system and "Grand Theft Auto VI" in gta.system
     cfg = ai_cfg()
     cfg.game.name, cfg.game.ai_notes = "Tetris", "Left and right move the piece."
     prompt = Planner(cfg).system
     assert "Tetris" in prompt and "Left and right move the piece." in prompt
     assert "Pok" not in prompt  # no Pokémon text hardcoded in the core
+    skills = load_skills("games/gta6.py")[0]
+    with_skills = Planner(gta_cfg(), skills=skills)
+    assert "drive_route" in with_skills.steps and "- drive_route: drive along the GPS route" in with_skills.system
+
+
+def test_the_goal_and_the_picture_reach_the_planner():
+    client = FakeClient({"summary": "to the gym", "steps": ["up"]})
+    p = Planner(ai_cfg(screenshots=True), client)
+    assert asyncio.run(p.decide()) is None  # no chat and no goal: no call
+    assert asyncio.run(p.decide("beat Brock", Frame(1, 1, bytes(4)), "Map 2.")) == ("to the gym", ["up"])
+    image, text = client.calls[0]["messages"][0]["content"]  # a goal alone is enough to call
+    assert image["type"] == "image" and image["source"]["media_type"] == "image/png"
+    assert "<goal>beat Brock</goal>" in text["text"] and "<status>Map 2.</status>" in text["text"]
+    assert "picture of the screen" in p.system
 
 
 def test_format_chat_collapses_repeats():
@@ -55,7 +70,7 @@ def test_format_chat_collapses_repeats():
 
 
 def test_planner_filters_and_caps_presses():
-    client = FakeClient({"summary": "walk up", "presses": ["up", "select", "up", "up", "up"]})
+    client = FakeClient({"summary": "walk up", "steps": ["up", "select", "up", "up", "up"]})
     p = Planner(ai_cfg(max_presses=3), client)
     p.add(msg("ash", "go up"))
     assert asyncio.run(p.decide()) == ("walk up", ["up", "up", "up"])  # select isn't allowed; capped
@@ -72,8 +87,8 @@ def test_planner_skips_quiet_windows_and_survives_errors():
 
 
 def test_previous_summary_is_passed_on():
-    client = FakeClient({"summary": "heading to the gym", "presses": ["up"]},
-                        {"summary": "still going", "presses": []})
+    client = FakeClient({"summary": "heading to the gym", "steps": ["up"]},
+                        {"summary": "still going", "steps": []})
     p = Planner(ai_cfg(), client)
     p.add(msg("a", "gym"))
     asyncio.run(p.decide())
@@ -96,7 +111,7 @@ def test_engine_in_ai_mode():
 
 def test_run_end_to_end():
     e = Engine(ai_cfg(window_seconds=0.1))
-    e.planner.client = FakeClient({"summary": "open the menu", "presses": ["start", "a"]})
+    e.planner.client = FakeClient({"summary": "open the menu", "steps": ["start", "a"]})
 
     async def chat():
         yield msg("ash", "open the menu please")
@@ -109,7 +124,8 @@ def test_run_end_to_end():
 @pytest.fixture
 def fake_ollama():
     """A tiny stand-in for Ollama's HTTP API on a random localhost port."""
-    state = {"models": ["qwen3.5:27b"], "reply": {"summary": "go up", "presses": ["up", "up"]}, "requests": []}
+    state = {"models": ["qwen3.5:27b"], "reply": {"summary": "go up", "steps": ["up", "up"]}, "requests": [],
+             "capabilities": ["completion", "vision"]}
 
     class Handler(BaseHTTPRequestHandler):
         def _send(self, body):
@@ -123,7 +139,10 @@ def fake_ollama():
             self._send({"models": [{"name": n} for n in state["models"]]})
 
         def do_POST(self):  # /api/chat
-            state["requests"].append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            if self.path == "/api/show":
+                return self._send({"capabilities": state["capabilities"]})
+            state["requests"].append(body)
             self._send({"message": {"role": "assistant", "content": json.dumps(state["reply"])}})
 
         def log_message(self, *args):
@@ -145,6 +164,10 @@ def test_ollama_decides_with_the_schema(fake_ollama):
     assert sent["model"] == "qwen3.5:27b" and sent["format"] == p.schema
     assert sent["think"] is False and sent["stream"] is False
     assert "walk up a bit" in sent["messages"][1]["content"] and "JSON" in sent["messages"][0]["content"]
+    p.cfg.ai.screenshots = True  # a picture goes along as an image
+    p.add(msg("ash", "up"))
+    asyncio.run(p.decide(frame=Frame(1, 1, bytes(4))))
+    assert len(fake_ollama["requests"][1]["messages"][1]["images"]) == 1
     fake_ollama["reply"] = "not an object"  # a bad answer is skipped
     p.add(msg("ash", "up"))
     assert asyncio.run(p.decide()) is None
@@ -156,5 +179,7 @@ def test_ollama_startup_checks(fake_ollama):
     cfg.ai.model = "llama9:70b"
     assert "ollama pull llama9:70b" in unavailable(cfg)
     assert unavailable(cfg, check_server=False) == ""  # !mode ai never waits on the network
+    cfg.ai.model, cfg.ai.screenshots, fake_ollama["capabilities"] = "", True, ["completion"]
+    assert "can't read images" in unavailable(cfg)
     cfg.ai.ollama_url = "http://127.0.0.1:9"  # nothing listening
     assert "isn't reachable" in unavailable(cfg)

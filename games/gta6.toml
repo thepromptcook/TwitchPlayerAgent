@@ -18,6 +18,8 @@
 
 [game]
 name = "Grand Theft Auto VI"
+skills = "games/gta6.py"  # AI mode's skills: following the GPS route, shooting, the lock minigame
+capture = "Xbox"          # AI mode sees the Xbox app's window: keep it visible, not minimized
 ai_notes = """Grand Theft Auto VI story mode on an Xbox (Default control scheme), in Leonida \
 (Vice City and surroundings). The character walks, runs, drives, takes cover and fights; while \
 aiming, the target locks on. Commands are named after the controller input: a jumps or climbs, b \
@@ -68,3 +70,7 @@ max_queue = 10      # commands last up to a second each: keep the backlog short
 
 [democracy]
 window_seconds = 5  # 20 s rounds suit Pokemon, not driving
+
+[ai]
+screenshots = true  # the planner sees the Xbox app's window with each decision
+window_seconds = 3  # decide every 3 s: skills keep playing in between

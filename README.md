@@ -74,25 +74,32 @@ backend the game area stays transparent, so put a Window Capture of your emulato
 port 8080 is taken, set `[overlay].port`.
 
 ## AI mode (optional)
-`!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Every 10 seconds it
-reads that window's chat, commands like `up` or plain English like "go heal at the Pokémon
-Center", and picks up to 9 presses. It can only press the game's commands, each decision replaces
-presses still waiting from the last, a quiet window leaves the game alone, and the overlay shows
-what it's doing. Choose it with `provider`:
+`!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Every few seconds it
+reads chat, commands like `up` or plain English like "go heal at the Pokémon Center", and picks
+the next steps. Give it a goal with `!goal beat the first gym` (you and your mods; `!goal` clears
+it) and it plays on its own toward it, taking chat as suggestions. Steps are commands, or the
+game's **skills**: routines that play on their own for a while, at full speed, like following the
+GPS route in GTA or running from a battle in Pokémon. It knows the game's state (Pokémon's map,
+position and HP, read from the emulator; GTA's route on the minimap), sees the screen with
+`[ai] screenshots = true` (on for GTA), and the overlay shows what it's doing. Choose it with
+`provider`:
 
 - **`"claude"`** (the best decisions): `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`
   (`set ANTHROPIC_API_KEY=sk-ant-...` on Windows, `export` on Mac/Linux). API usage is billed
   separately from a claude.ai subscription; the default model, `claude-haiku-5-5`, is the cheapest.
+  Screenshots cost more: GTA sends one every 3 s while the AI plays.
 - **`"ollama"`** (free, on your own GPU): install [Ollama](https://ollama.com), then
-  `ollama pull qwen3.5:27b` (17 GB; fits a 24 GB card such as an RTX 4090). Smaller cards can set
-  `model = "qwen3:14b"`.
+  `ollama pull qwen3.5:27b` (17 GB; fits a 24 GB card such as an RTX 4090; it reads screenshots).
+
+Skills are Python in `games/` (`games/pokemon_red.py`, `games/gta6.py`), one file per game.
 
 ## GTA 6 on Xbox
 GTA 6 is console-only, so the bot becomes a virtual Xbox controller and **Xbox Remote Play** in the
 Xbox app on your PC forwards it to the console like a controller plugged into the PC.
 
 1. On the Xbox: **Settings → Devices & connections → Remote features → Enable remote features**.
-2. On the PC: `pip install -e ".[gamepad]"`, accepting the ViGEmBus driver installer it runs.
+2. On the PC: `pip install -e ".[gamepad]"`, accepting the ViGEmBus driver installer it runs
+   (it also installs mss, so AI mode can see the Xbox app's window).
 3. **Start the bot first**, with the game file layered on your config (it keeps your channel and
    overlay): `python -m twitchplayeragent -c config.toml -c games/gta6.toml`
 4. **Then start the Xbox app.** It only looks for controllers when it starts, so if it was already

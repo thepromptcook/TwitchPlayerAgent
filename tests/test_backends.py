@@ -161,5 +161,7 @@ def test_gamepad_momentary_toggle_and_stop(gamepad):
     gamepad.press("stop")
     gamepad.press("sprint")  # the stick and LS together
     assert pad.sent[-1][0] == {"LEFT_THUMB"} and pad.sent[-1][3] == (0.0, 1.0)
+    gamepad.hold({"RT": 0.5}, {"left": (0.3, 0.0)})  # what skills use: exactly these, nothing else
+    assert pad.sent[-1] == (set(), 0.0, 0.5, (0.3, 0.0), (0.0, 0.0))
     gamepad.stop()  # exiting releases everything
     assert pad.sent[-1] == released

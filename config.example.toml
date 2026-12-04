@@ -14,6 +14,8 @@ buttons = ["a", "b", "up", "down", "left", "right", "start"]
 # built-in Pokémon Red notes.
 # ai_notes = "Original Game Boy game. Each press is one tap; ..."
 # Controller games replace buttons with a [game.commands] table: see games/gta6.toml.
+skills = "games/pokemon_red.py"   # AI mode's skills and game state (Python): "" for none
+capture = ""            # a window title to capture for AI mode (Windows), e.g. "Xbox"; PyBoy needs none
 
 [anarchy]
 max_queue = 100         # inputs waiting to run; when full, the oldest are dropped so lag stays bounded
@@ -29,8 +31,9 @@ min_votes = 5           # don't switch on fewer live votes than this
 start_mode = "anarchy"
 
 [ai]
-# true: start with an AI reading all chat (commands and plain English) and picking the presses.
-# Either way, "!mode ai" in your chat switches to it mid-stream once the provider is set up.
+# true: start with an AI playing: every window_seconds it reads chat (commands and plain English),
+# your "!goal ..." and the game's state, and picks commands or skills. Either way, "!mode ai" in your
+# chat switches to it mid-stream once the provider is set up.
 enabled = false
 # "claude": Anthropic API. Needs pip install -e ".[claude]" and ANTHROPIC_API_KEY.
 # "ollama": a free local model. Needs Ollama running and: ollama pull qwen3.5:27b
@@ -38,8 +41,9 @@ provider = "claude"
 model = ""              # empty = claude-haiku-5-5 (claude) or qwen3.5:27b (ollama)
 effort = "low"          # claude only
 ollama_url = "http://localhost:11434"
-window_seconds = 10     # chat per decision
-max_presses = 9         # presses per decision
+window_seconds = 10     # seconds between decisions
+max_presses = 9         # steps (commands or skills) per decision
+screenshots = false     # send a picture of the game with each decision (costs more; Ollama needs a vision model)
 
 [backend]
 type = "pyboy"          # "pyboy" (built-in emulator), "keyboard" (external emulator) or "log";

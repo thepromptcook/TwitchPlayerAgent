@@ -29,6 +29,8 @@ class GameConfig:
         "into the tall grass\", \"use thunderbolt\" or \"run away\"."
     )
     commands: dict[str, dict] = field(default_factory=dict)
+    skills: str = "games/pokemon_red.py"
+    capture: str = ""
 
 
 @dataclass
@@ -59,6 +61,7 @@ class AIConfig:
     ollama_url: str = "http://localhost:11434"
     window_seconds: float = 10.0
     max_presses: int = 9
+    screenshots: bool = False
 
 
 @dataclass

@@ -1,6 +1,6 @@
 ---
 name: twitchplayeragent-core
-description: TwitchPlayerAgent's game-agnostic core - Twitch chat to game input with the original Twitch Plays Pokémon rules, an optional AI mode (Claude or Ollama), PyBoy/keyboard/virtual-Xbox backends and a one-source OBS overlay. Module map, specs, past bugs and workflow; use to change, debug or rebuild any part. Game knowledge is in pokemon-red and gta6-xbox.
+description: TwitchPlayerAgent's game-agnostic core - Twitch chat to game input with the original Twitch Plays Pokémon rules, an optional AI mode (a Claude or Ollama planner with screenshots, goals and per-game skills), PyBoy/keyboard/virtual-Xbox backends and a one-source OBS overlay. Module map, specs, past bugs and workflow; use to change, debug or rebuild any part. Game knowledge is in pokemon-red and gta6-xbox.
 ---
 
 # TwitchPlayerAgent core
@@ -10,11 +10,12 @@ presses → the overlay page shows game, sound and inputs to OBS. Python ≥ 3.1
 standard library only (extras: `pyboy`, `keyboard`, `gamepad`, `claude`, `dev`).
 
 ## Principles
-- Simple, as the owner asked: nine modules plus `overlay.html`, four flags (`-c` repeatable,
+- Simple, as the owner asked: ten modules plus `overlay.html`, four flags (`-c` repeatable,
   `--stdin`, `--dry-run`, `-v`); config over flags, functions over classes, existing modules over
   new ones.
 - Games are data: `[game]` config or a `games/<game>.toml` layered with `-c config.toml -c
-  games/<game>.toml`, plus a skill; never core code.
+  games/<game>.toml`, plus a Claude skill; the only game code allowed is AI mode's skills file
+  (`games/<game>.py`, the owner agreed), never the core.
 - Decision logic is synchronous and takes `now`, so tests need no asyncio, game or network.
 - Config mistakes are errors that name the section and the fix.
 
@@ -23,8 +24,9 @@ standard library only (extras: `pyboy`, `keyboard`, `gamepad`, `claude`, `dev`).
 |---|---|---|
 | `commands.py` | chat text → command (with trigger amounts and stick angles), mode vote | [rules](references/rules.md) |
 | `modes.py` | `ModeMeter` (80/50 switch), `DemocracyTally` | [rules](references/rules.md) |
-| `engine.py` | `Engine`: `handle`, `tick`, `force_mode`, `set_ticker`, `apply_ai`, `overlay_state`, `run` | [rules](references/rules.md) |
-| `llm.py` | AI mode: `Planner`, prompt, Claude and Ollama calls, `unavailable` | [ai](references/ai.md) |
+| `engine.py` | `Engine`: `handle`, `tick`, `force_mode`, `set_ticker`, `set_goal`, `apply_ai`, `overlay_state`, `run` | [rules](references/rules.md) |
+| `llm.py` | AI mode's planner: `Planner`, prompt, Claude and Ollama calls, `unavailable` | [ai](references/ai.md) |
+| `agent.py` | AI mode's skills and eyes: `Frame`, `Screen`, `WindowCapture`, `Game`, `@skill`, `load_skills`, `run_skill` | [ai](references/ai.md) |
 | `chat.py` | `TwitchIrcChat` (anonymous IRC), `StdinChat` | [io](references/io.md) |
 | `backends.py` | `PyBoyBackend`, `KeyboardBackend`, `GamepadBackend`, `LogBackend` | [io](references/io.md) |
 | `overlay.py` + `overlay.html` | local web server + the OBS page | [io](references/io.md) |
@@ -68,4 +70,5 @@ read it before touching PyBoy, Windows behavior, OBS or the page, and don't undo
 
 ## Rebuild order
 `commands` → `modes` → `config` → `engine` (sync logic + tests) → `backends` (`LogBackend` first)
-→ `chat` → `overlay` → `__main__` → `llm` (fake Claude client, fake Ollama `http.server`).
+→ `chat` → `overlay` → `__main__` → `llm` (fake Claude client, fake Ollama `http.server`) → `agent`
+and the game skills files.

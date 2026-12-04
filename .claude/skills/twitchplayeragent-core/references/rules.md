@@ -28,15 +28,17 @@ One `deque` of presses, `maxlen = [anarchy].max_queue` (oldest dropped):
 - anarchy appends every valid command;
 - democracy: the first vote opens a `window_seconds` round; `tick` closes it and appends the
   winner (`wait` adds nothing);
-- AI (`ai_on`, shown as `Mode.AI`, never set by the meter): every message goes to the `Planner`
-  and each decision **replaces** the queue (`apply_ai`); mode votes are ordinary chat;
-- a mode switch clears the queue, tally and round.
+- AI (`ai_on`, shown as `Mode.AI`, never set by the meter): every message goes to the `Planner`;
+  each decision's steps (commands or skills) **replace** the queue (`apply_ai`, see
+  [ai](ai.md)); mode votes are ordinary chat;
+- a mode switch clears the queue, tally and round, and stops a running skill.
 
 Streamer commands (first word, any case) are never game input and need `ChatMessage.mod` (the
 `mod` tag or a `broadcaster/` badge; terminal chat counts):
 - `!mode anarchy|democracy|ai` (`force_mode`): `ai` first checks `unavailable(cfg,
   check_server=False)`, so chat never waits on the network, and stays put with a logged reason;
   any switch clears the AI's unread chat.
+- `!goal <text>` (`set_goal`): what AI mode works toward, ≤ 300 characters; `!goal` alone clears.
 - `!ticker <text>` (`set_ticker`): spaces normalized, ≤ 500 characters, saved to `ticker_file`,
   which beats `[overlay].ticker` at the next start even when empty; `!ticker` alone clears.
 

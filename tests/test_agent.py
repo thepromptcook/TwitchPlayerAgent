@@ -1,0 +1,157 @@
+"""Skills, the screen and the game skills files, with fake frames, memory and controllers."""
+
+import asyncio
+import struct
+import threading
+import zlib
+
+from conftest import make_cfg, msg
+from test_llm import FakeClient
+from twitchplayeragent.agent import Frame, Game, Screen, Skill, Stop, WindowCapture, load_skills, run_skill
+from twitchplayeragent.backends import LogBackend
+from twitchplayeragent.engine import Engine
+from twitchplayeragent.llm import Planner
+
+
+def pixels(png: bytes) -> tuple[int, int, list[bytes]]:
+    """(width, height, RGB rows) of a PNG made by Frame.png."""
+    width, height = struct.unpack(">II", png[16:24])
+    data, i = b"", 8
+    while i < len(png):
+        n = struct.unpack(">I", png[i:i + 4])[0]
+        data += png[i + 8:i + 8 + n] if png[i + 4:i + 8] == b"IDAT" else b""
+        i += 12 + n
+    raw, stride = zlib.decompress(data), 1 + 3 * width
+    return width, height, [raw[y * stride + 1:(y + 1) * stride] for y in range(height)]
+
+
+def test_frames_become_pngs_for_the_planner():
+    red_green_blue_white = bytes([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255])
+    width, height, rows = pixels(Frame(2, 2, red_green_blue_white).png(width=4))  # small: scaled up 2x
+    assert (width, height) == (4, 4) and rows[0].hex() == "ff0000" * 2 + "00ff00" * 2
+    assert rows[3].hex() == "0000ff" * 2 + "ffffff" * 2
+    window = Frame(2, 1, bytes([0, 0, 255, 255, 255, 0, 0, 255]), "BGRA")  # red, blue in a capture's order
+    assert window.rgb(0, 0) == (255, 0, 0) and pixels(window.png(width=2))[2][0].hex() == "ff00000000ff"
+    assert pixels(Frame(1920, 1080, bytes(1920 * 1080 * 4)).png())[:2] == (960, 540)  # a window: halved
+    assert pixels(Frame(160, 144, bytes(160 * 144 * 4)).png())[:2] == (640, 576)  # a Game Boy: 4x
+
+
+def test_the_screen_is_pushed_or_pulled():
+    pushed = Screen()
+    pushed.set(1, 1, b"\x01\x02\x03\xff")
+    assert pushed.get().rgb(0, 0) == (1, 2, 3)
+    pulled = Screen(lambda: Frame(1, 1, b"\x00\x00\x09\xff", "BGRA"))
+    assert pulled.get().rgb(0, 0) == (9, 0, 0)
+    assert WindowCapture("Xbox").grab() is None  # no mss or no Windows here: a warning, never a crash
+
+
+def test_skills_end_their_own_way_and_let_go():
+    backend, stop = LogBackend(), threading.Event()
+
+    def until_stopped(game):
+        game.hold(buttons={"RT": 1.0})
+        while True:
+            game.tick()
+
+    assert run_skill(Skill("a", "", lambda game: "arrived"), Game(backend, Screen(), stop, 1)) == "arrived"
+    assert run_skill(Skill("b", "", until_stopped), Game(backend, Screen(), stop, 0.1)) == "time up"
+    assert backend.held[-2:] == [({"RT": 1.0}, {}), ({}, {})]  # held, then let go after
+    stop.set()
+    assert run_skill(Skill("c", "", until_stopped), Game(backend, Screen(), stop, 5)) == "stopped: the planner moved on"
+    assert run_skill(Skill("d", "", lambda game: 1 / 0), Game(backend, Screen(), threading.Event(), 1)) == "failed: division by zero"
+    try:
+        Game(backend, Screen(), stop, 5).wait(1)
+    except Stop:
+        pass
+    else:
+        raise AssertionError("wait must stop when the planner moves on")
+
+
+def route_frame(dx: int, dy: int) -> Frame:
+    """A 1280x720 black window with a mission-yellow GPS line on the minimap from the player toward (dx, dy)."""
+    gta = load_skills("games/gta6.py")[0]["drive_route"].run.__globals__
+    width, height = 1280, 720
+    data = bytearray(width * height * 4)
+    left, top, right, bottom = (int(f * s) for f, s in zip(gta["MINIMAP"], (width, height) * 2))
+    cx, cy = (left + right) // 2, (top + bottom) // 2
+    for step in range(40):
+        x, y = cx + dx * step // 40, cy + dy * step // 40
+        for ox in range(-2, 3):
+            for oy in range(-2, 3):  # a line 5 px wide, like the real one
+                i = ((y + oy) * width + x + ox) * 4
+                data[i:i + 4] = bytes([240, 200, 40, 255])
+    return Frame(width, height, bytes(data))
+
+
+def test_gta_reads_the_route_and_steers_along_it():
+    skills, state = load_skills("games/gta6.py")
+    assert {"drive_route", "run_route", "shoot_nearest", "pick_lock"} <= set(skills)
+    route = skills["drive_route"].run.__globals__["route_angle"]
+    assert 80 < route(route_frame(40, 0)) < 100  # to the right on the minimap: 90 degrees
+    assert 170 < route(route_frame(0, 40)) < 190  # behind (down on the minimap)
+    assert route(Frame(1280, 720, bytes(1280 * 720 * 4))) is None  # no route drawn
+    backend = LogBackend()
+    game = Game(backend, Screen(lambda: route_frame(40, 0)), threading.Event(), 0.3)
+    assert "toward 9" in state(game)
+    assert run_skill(skills["drive_route"], game) == "time up"
+    buttons, sticks = backend.held[0]
+    assert sticks["left"][0] > 0.9 and 0 < buttons["RT"] < 1  # steer right, ease off the gas
+
+
+class FakeMemory(LogBackend):
+    def __init__(self, ram):
+        super().__init__()
+        self.ram = ram
+
+    def memory(self, address):
+        return self.ram.get(address, 0)
+
+    def press(self, command):
+        super().press(command)
+        if command == "a" and self.pressed.count("a") == 2:  # the second A gets away
+            self.ram[0xD057] = 0
+
+
+def test_pokemon_reads_memory_and_runs_from_battles():
+    skills, state = load_skills("games/pokemon_red.py")
+    ram = {0xD35E: 12, 0xD362: 5, 0xD361: 9, 0xD057: 1, 0xD163: 2, 0xD18C: 9, 0xD16D: 23, 0xD18E: 27, 0xD356: 0b11}
+    backend = FakeMemory(ram)
+    game = Game(backend, Screen(), threading.Event(), 15)
+    assert state(game) == ("Map 12, x 5, y 9, in a wild battle. 2 Pokémon, the first level 9 with 23/27 HP. "
+                           "Badges: 2.")
+    game.wait, game.fps = lambda seconds: None, 1000  # no real waiting in a test
+    assert run_skill(skills["run_away"], game) == "got away"
+    assert backend.pressed == ["down", "right", "a", "a"]
+
+
+def test_goal_skills_and_interruption_in_the_engine():
+    e = Engine(make_cfg(ai={"enabled": True}))
+    assert "run_away" in e.skills and "run_away" in e.planner.steps  # from games/pokemon_red.py
+    e.handle(msg("viewer", "!goal beat brock"), 0)
+    assert e.goal == ""  # viewers can't
+    e.handle(msg("me", "!GOAL  beat   Brock ", mod=True), 0)
+    assert e.goal == "beat Brock" and e.planner.buffer == []  # never game input
+    e.running = "run_away"  # as if the press worker were running it
+    e.apply_ai("keep running", ["run_away", "a"])
+    assert not e._stop_skill.is_set() and list(e.queue) == ["a"]  # same skill: it carries on
+    e.apply_ai("carry on", [])
+    assert list(e.queue) == ["a"]  # no steps: nothing changes
+    e.apply_ai("fight instead", ["a", "a"])
+    assert e._stop_skill.is_set() and list(e.queue) == ["a", "a"]  # a new plan stops the skill
+    assert e.overlay_state(0)["summary"] == "fight instead  (run_away)"
+    e.handle(msg("me", "!goal", mod=True), 0)
+    assert e.goal == ""
+
+
+def test_the_engine_runs_a_skill_step_and_keeps_how_it_went():
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05}))
+    e.skills["spin"] = Skill("spin", "spin around", lambda game: game.wait(0.05) or "spun")
+    e.planner = Planner(e.cfg, FakeClient({"summary": "spin, then A", "steps": ["spin", "a"]}), e.skills)
+
+    async def chat():
+        yield msg("ash", "do a spin")
+
+    backend = LogBackend()
+    asyncio.run(asyncio.wait_for(e.run(chat(), backend), timeout=5))
+    assert backend.pressed == ["a"] and e.outcome == "spin: spun"  # the planner hears it next time
+    assert e._status() == "Last skill: spin: spun." and e._status() == ""  # said once

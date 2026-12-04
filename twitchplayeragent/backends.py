@@ -28,12 +28,23 @@ class Backend:
     def press(self, command: str) -> None:
         raise NotImplementedError
 
+    def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
+        """Hold exactly these inputs until the next call (skills steer with it)."""
+        raise NotImplementedError(f"{type(self).__name__} can't hold inputs; skills for it use press")
+
+    def memory(self, address: int) -> int:
+        """One byte of the game's memory (skills and the planner read state with it)."""
+        raise NotImplementedError(f"{type(self).__name__} can't read the game's memory")
+
 
 class LogBackend(Backend):
-    """--dry-run: only records presses."""
+    """--dry-run: only records presses and holds."""
 
     def __init__(self, delay: float = 0.0) -> None:
-        self.delay, self.pressed = delay, []
+        self.delay, self.pressed, self.held = delay, [], []
+
+    def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
+        self.held.append((dict(buttons), dict(sticks)))
 
     def press(self, command: str) -> None:
         self.pressed.append(command)
@@ -123,6 +134,10 @@ class GamepadBackend(Backend):
         self._apply(self.held, self.sticks)
         time.sleep(self.GAP)
 
+    def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
+        self.held, self.sticks = dict(buttons), dict(sticks)
+        self._apply(self.held, self.sticks)
+
     def _apply(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
         pad = self.pad
         for name, button in self.xusb.items():
@@ -146,6 +161,12 @@ class PyBoyBackend(Backend):
         self.total = self.hold + max(0, release_frames)
         self._jobs: queue.Queue[tuple[str, threading.Event]] = queue.Queue()
         self._running = threading.Event()
+        self._pyboy = None
+
+    def memory(self, address: int) -> int:
+        if self._pyboy is None:
+            raise NotImplementedError("the emulator isn't running")
+        return self._pyboy.memory[address]
 
     def press(self, command: str) -> None:
         if not self._running.wait(timeout=30):
@@ -194,7 +215,7 @@ class PyBoyBackend(Backend):
             self.on_audio(sound.sample_rate, bytes(sound.raw_buffer[: sound.raw_buffer_head]))
 
     def run_main_loop(self, stop: threading.Event) -> None:
-        pyboy = self._open()
+        pyboy = self._pyboy = self._open()
         pump = _window_pump() if self.cfg.window == "SDL2" and not self.cfg.window_keyboard else None
         saves = Path(self.cfg.state_file).parent
         saves.mkdir(parents=True, exist_ok=True)
@@ -235,6 +256,7 @@ class PyBoyBackend(Backend):
             while not self._jobs.empty():
                 self._jobs.get_nowait()[1].set()
             self._save(pyboy)
+            self._pyboy = None
             pyboy.stop()
 
 

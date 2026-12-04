@@ -13,8 +13,10 @@ Don't undo the fixes.
   lines. It reads stdin on a daemon thread: an executor thread is joined at exit and hung it.
 
 ## Backends (`backends.py`)
-`press(command)` blocks until pressed and released, one at a time, on a worker thread. `__main__`
-points `on_frame(w, h, rgba)` and `on_audio(rate, samples)` at the overlay.
+`press(command)` blocks until pressed and released, one at a time, on a worker thread. For AI
+mode's skills, `hold(buttons, sticks)` holds exactly those inputs (gamepad, log) and
+`memory(address)` reads a byte (PyBoy); others raise NotImplementedError. `__main__` sends
+`on_frame(w, h, rgba)` to AI mode's `Screen` and the overlay, and `on_audio` to the overlay.
 - `PyBoyBackend` (default) owns the main thread (`needs_main_thread`; SDL windows need it on
   macOS), so the engine runs on a daemon thread. `_open`: PyBoy at real-time speed, `state_file`
   loaded, `no_input` (typed keys played, and Ctrl+C's `c` cycled the palette) and `sound_volume`

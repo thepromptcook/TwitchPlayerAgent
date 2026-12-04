@@ -37,10 +37,15 @@ The sources don't say, so these are this project's choices (keep them configurab
   B) per page; cancelling an evolution needs repeated B.
 
 ## AI mode
-`[game].ai_notes` (the default in `config.py`) is the only game text the AI gets: the original Game
-Boy game, tap semantics, what A, B and Start do, example requests. The AI can't see the screen, so
-it follows explicit commands well and plain-English goals only roughly; Claude does better than
-local models. Keep the notes about inputs, not walkthrough content.
+- `[game].ai_notes` (the default in `config.py`) is the only game text in the prompt: tap
+  semantics, what A, B and Start do, example requests. Keep it about inputs, not walkthroughs.
+- `games/pokemon_red.py` (`[game].skills`, the default): `state` reads the emulator's RAM (pret/
+  pokered addresses: map `D35E`, x `D362`, y `D361`, battle `D057`, party `D163`, lead HP `D16C`,
+  level `D18C`, max HP `D18D`, badges `D356`), so the planner knows the map, position, battle and
+  HP without a picture. `run_away` picks RUN and presses A until `D057` is 0: the pattern for
+  closed-loop skills that read memory instead of the screen.
+- `[ai] screenshots` is off by default for Pokémon (cost); turn it on and the planner also gets
+  the screen, scaled 4x.
 
 ## Streaming
 - The owner's OBS steps are in the README (one Browser Source carries picture and sound; the PyBoy
