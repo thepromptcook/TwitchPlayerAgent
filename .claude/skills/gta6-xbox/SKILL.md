@@ -24,20 +24,23 @@ are in the README ("GTA 6 on Xbox").
   Twitch content classification for a mature game.
 
 ## How the commands are mapped
-The terminal logs each one with what it does on the pad, e.g. `INPUT left: left stick -1,+0 for 0.6s`.
-- The Twitch Plays words keep their meaning: `up` `down` `left` `right` push the left stick briefly
-  (1 s / 0.6 s; they steer in cars), and `a` `b` `x` `y` `rt` `lt` press those buttons (the owner wants letters
-  to be their buttons). `shoot` = RT, `aim` = LT toggle (it locks on).
-- Toggles stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/`goright`
-  (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI runs on a
-  left-stick click), `drive` (RT), `reverse` (LT). Momentary commands act on top, so `left` steers
-  while `drive` holds RT.
-- `shoot` and `drive` share RT, `aim` and `reverse` share LT: toggling one turns the shared trigger off.
-- Named taps: `jump` A, `crouch` B, `cover` RB, `melee` X, `enter` Y (vehicles, interact), `holster` LB,
-  `handbrake` A for 0.6 s. Camera: `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback` push the
-  right stick briefly; to turn further, raise their `seconds` (or `x`).
-- Not mapped on purpose: View (map), Menu (pause), the D-pad (phone, radio), holding LB (weapon
-  wheel): chat would get stuck in menus.
+- **The owner's rule: every controller input has a command named after itself; function words are
+  secondary shortcuts.** Buttons `a` `b` `x` `y` `lb` `rb` `lt` `rt` `ls` `rs` (stick clicks) `menu`
+  `view`, the D-pad `up` `down` `left` `right`, and stick pushes `lsup` `lsdown` `lsleft` `lsright`
+  (1 s / 0.6 s, a step of walking or steering) and `rsup` `rsdown` `rsleft` `rsright` (0.3 s, the
+  camera). Chat ignores case, so `RT` works. `test_docs.py` holds every controller game to this.
+- The terminal logs each with what it does on the pad: `INPUT lsleft: left stick left for 0.6s`.
+- Shortcuts that stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/
+  `goright` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
+  runs on a left-stick click), `drive` (RT), `reverse` (LT), `aim` (LT; it locks on). Momentary
+  commands act on top, so `lsleft` steers while `drive` holds RT. `aim` and `reverse` both toggle
+  LT: typing one while the other is on turns LT off.
+- Tap shortcuts: `jump` A, `crouch` B, `melee` X, `enter` Y, `cover` RB, `holster` LB, `shoot` RT,
+  `start` Menu, `handbrake` A for 0.6 s. `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback` push
+  the right stick partway, tuned for turning; to turn further, raise their `seconds` or `x`.
+- Left out: the Xbox button (it would give chat the console's guide: settings, store, sign-out) and
+  holding a button (e.g. LB for the weapon wheel). Since the owner's rule, chat can pause (`menu`) and
+  open the map (`view`); the AI notes tell the AI to avoid both unless chat clearly asks.
 - `[anarchy].max_queue = 10` (commands last up to a second, so the backlog stays short) and 5 s
   democracy rounds (Pokémon's 20 s is too slow for driving).
 - AI mode works unchanged: the prompt lists each command's `description`, and `ai_notes` explains

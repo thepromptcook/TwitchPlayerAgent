@@ -15,9 +15,10 @@ from twitchplayeragent.config import load_config
 @pytest.mark.parametrize("game,chat,presses", [
     ([], Path("examples/chat.txt").read_text(encoding="utf-8"),
      ["INPUT start", "INPUT a", "INPUT a", "INPUT a", "INPUT down", "INPUT down", "INPUT right", "INPUT b", "INPUT left"]),
-    (["games/gta6.toml"], "a: goup\nb: steal that car\nc: enter\nd: up2\ne: drive\nf: left\ng: stop\n",
-     ["INPUT goup: left stick +0,+1 on/off", "INPUT enter: Y for 0.1s", "INPUT drive: RT on/off",
-      "INPUT left: left stick -1,+0 for 0.6s", "INPUT stop: let go of everything"]),  # up2 isn't an anarchy command
+    (["games/gta6.toml"], "a: goup\nb: steal that car\nc: Y\nd: up2\ne: drive\nf: lsleft\ng: up\nh: lookup\ni: stop\n",
+     ["INPUT goup: left stick up on/off", "INPUT y: Y for 0.1s", "INPUT drive: RT on/off",
+      "INPUT lsleft: left stick left for 0.6s", "INPUT up: D-pad up for 0.1s", "INPUT lookup: right stick up 50% for 0.3s",
+      "INPUT stop: let go of everything"]),  # up2 is a democracy input only
 ], ids=["pokemon", "gta6"])
 def test_offline_replay(tmp_path, monkeypatch, caplog, game, chat, presses):
     """python -m twitchplayeragent -c config.example.toml [-c games/<game>.toml] --stdin --dry-run < chat"""

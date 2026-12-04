@@ -103,10 +103,12 @@ Xbox app on your PC forwards it to the console like a controller plugged into th
 6. In OBS, put a Window Capture of the Xbox app (or an HDMI capture card) under the Browser Source;
    the area above the overlay's bar is transparent.
 
-Chat keeps the Twitch Plays Pokémon words: `up` `down` `left` `right` move briefly and `a` `b` `x`
-`y` `rt` `lt` press those buttons (any case). `shoot` fires, `aim` toggles aiming, and `goup`, `sprint`, `drive` and
-`reverse` stay on until `stop`. There are also `jump` `crouch` `melee` `enter` `cover` `holster`
-`handbrake` and `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`. Every command and its timing is in `games/gta6.toml`.
+Every input on the controller has a command named after itself (any case): `a` `b` `x` `y` `lb` `rb`
+`lt` `rt` `ls` `rs` (stick clicks) `menu` `view`, the D-pad `up` `down` `left` `right`, and stick
+pushes `lsup` `lsdown` `lsleft` `lsright` (move) and `rsup` `rsdown` `rsleft` `rsright` (camera).
+Shortcuts by what they do: `jump` `crouch` `melee` `enter` `cover` `holster` `shoot` `handbrake`
+`lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`, and `goup`, `sprint`, `drive`, `reverse` and
+`aim`, which stay on until `stop`. Every command and its timing is in `games/gta6.toml`.
 
 ## Development
 ```bash

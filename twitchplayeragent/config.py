@@ -99,9 +99,10 @@ class OverlayConfig:
     ticker_file: str = "saves/ticker.txt"
 
 
-# Buttons a [game.commands] entry can use -> vgamepad's XUSB_GAMEPAD_<name> ("": LT/RT, the triggers)
+# Buttons a [game.commands] entry can use -> vgamepad's XUSB_GAMEPAD_<name> ("": LT/RT, the triggers;
+# MENU and VIEW are the 360 pad's START and BACK; UP DOWN LEFT RIGHT are the D-pad)
 PAD_BUTTONS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", "RB": "RIGHT_SHOULDER",
-               "LT": "", "RT": "", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB", "START": "START", "BACK": "BACK",
+               "LT": "", "RT": "", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB", "MENU": "START", "VIEW": "BACK",
                "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
 COMMAND_FIELDS = {"button", "stick", "x", "y", "seconds", "toggle", "release", "description"}
 
@@ -129,13 +130,19 @@ def check_command(name: str, spec: Any) -> None:
 
 
 def describe_command(spec: dict) -> str:
-    """What a [game.commands] entry does on the controller, for the log: "A for 0.1s",
-    "left stick -1,+0 for 0.6s", "RT on/off", "let go of everything"."""
+    """What a [game.commands] entry does on the controller, for the log: "A for 0.1s", "D-pad up
+    for 0.1s", "left stick left for 0.6s", "right stick up 50% for 0.3s", "RT on/off"."""
     if spec.get("release"):
         return "let go of everything"
-    parts = [spec["button"]] if "button" in spec else []
+    parts = []
+    if "button" in spec:
+        b = spec["button"]
+        parts.append(f"D-pad {b.lower()}" if b in ("UP", "DOWN", "LEFT", "RIGHT") else b)
     if "stick" in spec:
-        parts.append(f"{spec['stick']} stick {float(spec.get('x', 0)):+g},{float(spec.get('y', 0)):+g}")
+        x, y = float(spec.get("x", 0)), float(spec.get("y", 0))
+        push = [word + ("" if abs(v) == 1 else f" {abs(v):.0%}")
+                for v, word in ((y, "up" if y > 0 else "down"), (x, "right" if x > 0 else "left")) if v]
+        parts.append(f"{spec['stick']} stick {' '.join(push) or 'centered'}")
     how = "on/off" if spec.get("toggle") else f"for {float(spec.get('seconds', 0.1)):g}s"
     return f"{' + '.join(parts)} {how}"
 

@@ -136,11 +136,14 @@ def gamepad(monkeypatch):
 
 def test_gamepad_momentary_toggle_and_stop(gamepad):
     pad, released = gamepad.pad, (set(), 0.0, 0.0, (0.0, 0.0), (0.0, 0.0))
+    gamepad.press("up")  # the D-pad
+    assert pad.sent[-2][0] == {"DPAD_UP"} and pad.sent[-1] == released
+    gamepad.slept.clear()
     gamepad.press("jump")  # tap A for 0.1 s, then let go
     assert pad.sent[-2][0] == {"A"} and pad.sent[-1] == released
     assert gamepad.slept == [0.1, GamepadBackend.GAP]
     gamepad.press("drive")  # RT stays down
-    gamepad.press("left")  # steer for 0.6 s while accelerating, then straight again
+    gamepad.press("lsleft")  # steer for 0.6 s while accelerating, then straight again
     assert pad.sent[-2][2:4] == (1.0, (-1.0, 0.0)) and pad.sent[-1][2:4] == (1.0, (0.0, 0.0))
     assert gamepad.slept[-2] == 0.6
     gamepad.press("goup")  # walking forward stays on...
