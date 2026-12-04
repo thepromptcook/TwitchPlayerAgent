@@ -205,11 +205,8 @@ class Engine:
                 self._wake.clear()
                 await self._wake.wait()
                 continue
-            spec = self.cfg.game.commands.get(command)
-            if spec is None:  # a real button (Pokémon)
-                log.info("PRESS %s", command)
-            else:  # a controller command: say what it does on the pad
-                log.info("INPUT %s: %s", command, describe_command(spec))
+            spec = self.cfg.game.commands.get(command)  # a controller command: say what it does
+            log.info("INPUT %s%s", command, f": {describe_command(spec)}" if spec else "")
             self.pressing = True
             await asyncio.to_thread(backend.press, command)
             self.pressing = False

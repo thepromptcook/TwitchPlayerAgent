@@ -14,7 +14,7 @@ from twitchplayeragent.config import load_config
 
 @pytest.mark.parametrize("game,chat,presses", [
     ([], Path("examples/chat.txt").read_text(encoding="utf-8"),
-     ["PRESS start", "PRESS a", "PRESS a", "PRESS a", "PRESS down", "PRESS down", "PRESS right", "PRESS b", "PRESS left"]),
+     ["INPUT start", "INPUT a", "INPUT a", "INPUT a", "INPUT down", "INPUT down", "INPUT right", "INPUT b", "INPUT left"]),
     (["games/gta6.toml"], "a: goup\nb: steal that car\nc: enter\nd: up2\ne: drive\nf: left\ng: stop\n",
      ["INPUT goup: left stick +0,+1 on/off", "INPUT enter: Y for 0.1s", "INPUT drive: RT on/off",
       "INPUT left: left stick -1,+0 for 0.6s", "INPUT stop: let go of everything"]),  # up2 isn't an anarchy command
@@ -26,7 +26,7 @@ def test_offline_replay(tmp_path, monkeypatch, caplog, game, chat, presses):
     monkeypatch.setattr("sys.stdin", io.StringIO(chat))
     caplog.set_level(logging.INFO)
     main([arg for path in ["config.example.toml", *game, quiet] for arg in ("-c", str(path))] + ["--stdin", "--dry-run"])
-    assert [r.getMessage() for r in caplog.records if r.getMessage().startswith(("PRESS ", "INPUT "))] == presses
+    assert [r.getMessage() for r in caplog.records if r.getMessage().startswith("INPUT ")] == presses
 
 
 def test_ctrl_c_stops_gently_then_forces():
@@ -44,7 +44,7 @@ def test_log_lines_are_prefixed_once(capsys):
     root.handlers = []
     try:
         listener = setup_logging(False)
-        logging.getLogger("twitchplayeragent.engine").info("PRESS up")
+        logging.getLogger("twitchplayeragent.engine").info("INPUT up")
         listener.stop()
     finally:
         root.handlers, root.level = saved, level

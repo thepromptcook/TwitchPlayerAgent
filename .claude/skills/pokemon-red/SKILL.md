@@ -53,7 +53,7 @@ local models. Keep the notes about inputs, not walkthrough content.
   Capture; PyBoy is the convenient default.
 
 ## Checking on the owner's PC
-1. `python -m twitchplayeragent -c config.toml --stdin`: type `start`, `a`; each shows `PRESS …`
+1. `python -m twitchplayeragent -c config.toml --stdin`: type `start`, `a`; each shows `INPUT …`
    and the game reacts; `http://localhost:8080` shows the stream page.
 2. Live: run without `--stdin` and type in `twitch.tv/popout/<channel>/chat` (works offline too).
 3. A freeze: `saves/hang-report.txt` (empty = no freeze) shows where it stuck.
