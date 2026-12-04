@@ -8,6 +8,8 @@
 #   seconds      how long a press lasts (default 0.1)
 #   toggle       true: stays on until the command is repeated or a release command
 #   release      true: let go of everything that's on
+#   analog       true on LT/RT: chat may add how far, "rt30%". True on a stick without x and y: chat
+#                gives a direction in degrees clockwise from up, "ls45", maybe how far, "ls45at30%"
 #   description  what it does, for AI mode
 
 [game]
@@ -17,7 +19,8 @@ ai_notes = """Grand Theft Auto VI story mode on an Xbox (Default control scheme)
 aiming, the target locks on. Commands described as on/off or "until stop" stay active until \
 repeated or until stop, so turn them off when chat moves on. Commands are named after the \
 controller input (a, rt, up is the D-pad, lsup pushes the left stick up, lsclick clicks it); words like jump or drive \
-are shortcuts. Avoid menu and view unless chat clearly asks: they pause the game or open the map. \
+are shortcuts. Avoid menu and view unless chat clearly asks: they pause the game or open the map. Chat may \
+also type amounts like rt30% or stick angles like ls45at30%; you can't, so use the nearest command. \
 Chat may say things like \
 "steal that car", "drive to the beach", "shoot him" or "run away"."""
 
@@ -31,8 +34,8 @@ x       = { button = "X", description = "the X button: punch or melee attack" }
 y       = { button = "Y", description = "the Y button: get in or out of a vehicle, or interact" }
 lb      = { button = "LB", description = "the left bumper: holster or draw the weapon" }
 rb      = { button = "RB", description = "the right bumper: take cover" }
-lt      = { button = "LT", description = "the left trigger, briefly: aim (on foot) or brake (in a car)" }
-rt      = { button = "RT", description = "the right trigger, briefly: shoot once (on foot) or accelerate (in a car)" }
+lt      = { button = "LT", analog = true, description = "the left trigger, briefly: aim (on foot) or brake (in a car)" }
+rt      = { button = "RT", analog = true, description = "the right trigger, briefly: shoot once (on foot) or accelerate (in a car)" }
 lsclick = { button = "LS", description = "click the left stick: run" }
 rsclick = { button = "RS", description = "click the right stick" }
 menu    = { button = "MENU", description = "the Menu button: pause menu" }
@@ -49,6 +52,8 @@ rsup    = { stick = "right", y = 1, seconds = 0.3, description = "right stick up
 rsdown  = { stick = "right", y = -1, seconds = 0.3, description = "right stick down: tilt the camera down" }
 rsleft  = { stick = "right", x = -1, seconds = 0.3, description = "right stick left: turn the camera left" }
 rsright = { stick = "right", x = 1, seconds = 0.3, description = "right stick right: turn the camera right" }
+ls      = { stick = "left", analog = true, seconds = 1.0, description = "the left stick toward an angle: ls45, ls45at30%" }
+rs      = { stick = "right", analog = true, seconds = 0.3, description = "the right stick toward an angle: rs90, rs90at50%" }
 # Hold any input: stays held until the same hold command again, or stop
 holda       = { button = "A", toggle = true, description = "hold the A button until repeated or stop" }
 holdb       = { button = "B", toggle = true, description = "hold the B button until repeated or stop" }
@@ -56,8 +61,8 @@ holdx       = { button = "X", toggle = true, description = "hold the X button un
 holdy       = { button = "Y", toggle = true, description = "hold the Y button until repeated or stop" }
 holdlb      = { button = "LB", toggle = true, description = "hold the left bumper until repeated or stop" }
 holdrb      = { button = "RB", toggle = true, description = "hold the right bumper until repeated or stop" }
-holdlt      = { button = "LT", toggle = true, description = "hold the left trigger until repeated or stop" }
-holdrt      = { button = "RT", toggle = true, description = "hold the right trigger until repeated or stop" }
+holdlt      = { button = "LT", analog = true, toggle = true, description = "hold the left trigger until repeated or stop" }
+holdrt      = { button = "RT", analog = true, toggle = true, description = "hold the right trigger until repeated or stop" }
 holdlsclick = { button = "LS", toggle = true, description = "hold the left stick click until repeated or stop" }
 holdrsclick = { button = "RS", toggle = true, description = "hold the right stick click until repeated or stop" }
 holdmenu    = { button = "MENU", toggle = true, description = "hold the Menu button until repeated or stop" }
@@ -74,6 +79,8 @@ holdrsup    = { stick = "right", y = 1, toggle = true, description = "hold the r
 holdrsdown  = { stick = "right", y = -1, toggle = true, description = "hold the right stick down until repeated or stop" }
 holdrsleft  = { stick = "right", x = -1, toggle = true, description = "hold the right stick left until repeated or stop" }
 holdrsright = { stick = "right", x = 1, toggle = true, description = "hold the right stick right until repeated or stop" }
+holdls      = { stick = "left", analog = true, toggle = true, description = "hold the left stick at an angle until repeated or stop: holdls45at30%" }
+holdrs      = { stick = "right", analog = true, toggle = true, description = "hold the right stick at an angle until repeated or stop: holdrs90" }
 # Shortcuts
 start     = { button = "MENU", description = "same as menu" }
 goforward   = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }
@@ -107,4 +114,3 @@ max_queue = 10      # commands last up to a second each: keep the backlog short
 
 [democracy]
 window_seconds = 5  # 20 s rounds suit Pokemon, not driving
-max_presses = 5

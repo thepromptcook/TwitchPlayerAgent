@@ -153,6 +153,12 @@ def test_gamepad_momentary_toggle_and_stop(gamepad):
     assert pad.sent[-1][3] == (0.0, 0.0) and pad.sent[-1][2] == 1.0  # still driving
     gamepad.press("stop")  # let go of everything
     assert pad.sent[-1] == released
+    gamepad.press("holdrt30%")  # RT held 30 % of the way
+    gamepad.press("holdls90at50%")  # and the left stick half way right
+    assert pad.sent[-1][2:4] == (0.3, (0.5, 0.0))
+    gamepad.press("holdrt30%")  # the same again: RT lets go, the stick stays
+    assert pad.sent[-1][2:4] == (0.0, (0.5, 0.0))
+    gamepad.press("stop")
     gamepad.press("sprint")  # the stick and LS together
     assert pad.sent[-1][0] == {"LEFT_THUMB"} and pad.sent[-1][3] == (0.0, 1.0)
     gamepad.stop()  # exiting releases everything

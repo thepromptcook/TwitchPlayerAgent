@@ -19,11 +19,10 @@ back on in `[game].buttons`.
 
 - **Anarchy** (default): every valid input is pressed, in the order it arrived. The queue is capped
   (`[anarchy].max_queue`) and drops the oldest when full, so the game doesn't fall minutes behind.
-- **Democracy**: the most popular input wins each round, which opens on its first vote and lasts
-  `[democracy].window_seconds` (20 s). Each viewer gets one vote per round (a newer message
-  replaces it), and a tie goes to the input voted for first. Democracy also takes compound inputs:
-  `up4` (up ×4, repeat 1–9), `upleft`, `up2left3`, `start9` (the famous protest vote) and `wait`
-  (nothing this round), at most 9 presses in all; `upup` and `up2` are the same vote.
+- **Democracy**: the most popular command wins each round, which opens on its first vote and
+  lasts `[democracy].window_seconds` (20 s). A vote is one command, the same words as anarchy, or
+  `wait` (nothing this round). Each viewer gets one vote per round (a newer message replaces it),
+  and a tie goes to the command voted for first.
 - **The meter**: each viewer's latest `anarchy`/`democracy` counts for 60 seconds. As on the
   original stream, **80 %** of live votes switch to democracy and **50 %** switch back, never on
   fewer than `min_votes` (5). Switching clears queued inputs; with no votes the meter drifts back to
@@ -76,7 +75,7 @@ port 8080 is taken, set `[overlay].port`.
 
 ## AI mode (optional)
 `!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Every 10 seconds it
-reads that window's chat, commands like `up2left` or plain English like "go heal at the Pokémon
+reads that window's chat, commands like `up` or plain English like "go heal at the Pokémon
 Center", and picks up to 9 presses. It can only press the game's commands, each decision replaces
 presses still waiting from the last, a quiet window leaves the game alone, and the overlay shows
 what it's doing. Choose it with `provider`:
@@ -108,6 +107,9 @@ Every input on the controller has a command named after itself (any case): `a` `
 pushes `lsup` `lsdown` `lsleft` `lsright` (move) and `rsup` `rsdown` `rsleft` `rsright` (camera).
 Put `hold` in front of any of them (`holdlt`, `holda`, `holdlsup`…) to keep it held until it's typed
 again or `stop`; holds combine, e.g. `holdlt` then `holdrt` for a quick-time event.
+Partial and angled inputs: `rt30%` presses RT 30 % of the way (the `%` is required), and `ls45`
+pushes the left stick toward 45° (0 = up, 90 = right, 180 = down, 270 = left), `ls45at30%` only 30 %
+of the way. Holds take them too: `holdrt30%`, `holdrs90`, `holdls45at30%`.
 Shortcuts by what they do: `jump` `crouch` `melee` `enter` `cover` `holster` `shoot` `handbrake`
 `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`, and `goforward`, `sprint`, `drive`, `reverse` and
 `aim`, which stay on until `stop`. Every command and its timing is in `games/gta6.toml`.

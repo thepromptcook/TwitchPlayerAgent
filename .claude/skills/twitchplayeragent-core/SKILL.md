@@ -21,7 +21,7 @@ standard library only (extras: `pyboy`, `keyboard`, `gamepad`, `claude`, `dev`).
 ## Modules (`twitchplayeragent/`)
 | File | Role | Spec |
 |---|---|---|
-| `commands.py` | chat text → command, compound input, mode vote | [rules](references/rules.md) |
+| `commands.py` | chat text → command (with trigger amounts and stick angles), mode vote | [rules](references/rules.md) |
 | `modes.py` | `ModeMeter` (80/50 switch), `DemocracyTally` | [rules](references/rules.md) |
 | `engine.py` | `Engine`: `handle`, `tick`, `force_mode`, `set_ticker`, `apply_ai`, `overlay_state`, `run` | [rules](references/rules.md) |
 | `llm.py` | AI mode: `Planner`, prompt, Claude and Ollama calls, `unavailable` | [ai](references/ai.md) |
@@ -45,7 +45,8 @@ read it before touching PyBoy, Windows behavior, OBS or the page, and don't undo
   `games/gta6.toml`) replace `[game].buttons` as the vocabulary (`Config.allowed_commands`) and
   need backend `gamepad` (or `log`). `PAD_BUTTONS` maps their button names to vgamepad's. The
   owner's rule: every controller input has a command named after itself (`a`, `rt`, D-pad `up`,
-  `lsup`...) and a `hold<input>` toggle; function words like `jump` are secondary shortcuts.
+  `lsup`...) and a `hold<input>` toggle, triggers take amounts (`rt30%`) and sticks angles
+  (`ls45at30%`, entries with `analog = true`); function words like `jump` are secondary shortcuts.
   `test_docs.py` enforces it.
 - Renaming or removing a field breaks the owner's `config.toml`: tell them which line to change.
 

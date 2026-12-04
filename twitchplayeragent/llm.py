@@ -43,7 +43,7 @@ def build_system(cfg: Config) -> str:
     if cfg.game.commands:  # a controller game: name each command and what it does
         vocab = "Commands (each entry in presses runs one, in order):\n" + "\n".join(
             f"- {n}: {cfg.game.commands[n].get('description', '')}".rstrip(": ")
-            for n in sorted(cfg.game.commands))
+            for n in sorted(cfg.allowed_commands))
     else:
         vocab = f"Buttons: {', '.join(sorted(cfg.allowed_commands))}."
     if a.provider == "claude":
@@ -58,8 +58,7 @@ def build_system(cfg: Config) -> str:
         f"seconds (repeated messages are collapsed into counts like \"37x up\"). Work out what "
         f"chat as a whole wants, the majority and the mood rather than any single viewer, and "
         f"choose the buttons that do it {how}.\n\n"
-        f"{vocab}\nChat may type commands exactly (\"up\", \"a\", \"up2left\" means "
-        f"up, up, left) or plain language.\n\n"
+        f"{vocab}\nChat may type commands exactly (\"up\", \"a\") or plain language.\n\n"
         f"About this game: {cfg.game.ai_notes}\n\n"
         f"Rules:\n"
         f"- You can't see the screen. Use the previous summary and what chat says about the "

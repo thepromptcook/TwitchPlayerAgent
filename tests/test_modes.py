@@ -1,4 +1,4 @@
-from twitchplayeragent.commands import ModeVote, parse_democracy
+from twitchplayeragent.commands import ModeVote
 from twitchplayeragent.modes import DemocracyTally, Mode, ModeMeter
 
 
@@ -48,23 +48,20 @@ def test_votes_expire_and_democracy_falls_back():
 
 def test_tally_majority_wins_and_resets():
     t = DemocracyTally()
-    t.vote("a", parse_democracy("up2"))
-    t.vote("b", parse_democracy("upup"))  # same vote as up2
-    t.vote("c", parse_democracy("left"))
-    assert t.results() == [("up2", 2), ("left", 1)]
-    assert str(t.close()) == "up2"
+    for user, command in [("a", "up"), ("b", "up"), ("c", "left")]:
+        t.vote(user, command)
+    assert t.results() == [("up", 2), ("left", 1)]
+    assert t.close() == "up"
     assert t.close() is None
 
 
 def test_tally_latest_vote_per_user_and_ties():
     t = DemocracyTally()
-    t.vote("a", parse_democracy("left"))
-    t.vote("b", parse_democracy("right"))
-    t.vote("a", parse_democracy("right"))  # a changes their mind
+    t.vote("a", "left")
+    t.vote("b", "right")
+    t.vote("a", "right")  # a changes their mind
     assert t.results() == [("right", 2)]
-    t.vote("c", parse_democracy("b"))
-    t.vote("c", parse_democracy("a"))
     t.close()
-    t.vote("x", parse_democracy("down"))
-    t.vote("y", parse_democracy("up"))
-    assert str(t.close()) == "down"  # tie goes to the earlier input
+    t.vote("x", "down")
+    t.vote("y", "up")
+    assert t.close() == "down"  # a tie goes to the command voted for first

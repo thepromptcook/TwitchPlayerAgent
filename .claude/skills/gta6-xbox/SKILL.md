@@ -31,7 +31,10 @@ are in the README ("GTA 6 on Xbox").
   camera). Each also has `hold` + its name (`holdlt`, `holda`, `holdlsup`…), held until typed again
   or `stop`; holds combine (`holdlt` + `holdrt` for a QTE). Chat ignores case, so `RT` works.
   `test_docs.py` holds every controller game to this.
-- The terminal logs each with what it does on the pad: `INPUT lsleft: left stick left for 0.6s`.
+- Amounts (`analog = true` on `lt` `rt` `ls` `rs` and their holds): `rt30%` presses RT 30 % (the `%`
+  is required: triggers have no angle), `rs90` pushes the right stick toward 90°, `ls45at30%` the left
+  stick toward 45° at 30 %. 0° is up, clockwise. Holds take them: `holdrt30%`, `holdls45at30%`.
+- The terminal logs each with what it does on the pad: `INPUT ls45at30%: left stick 45° 30% for 1s`.
 - Shortcuts that stay on until repeated or `stop` (a `release` command): `goforward`/`gobackward`/`goleftward`/
   `gorightward` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
   runs on a left-stick click), `drive` (RT), `reverse` (LT), `aim` (LT; it locks on). Momentary

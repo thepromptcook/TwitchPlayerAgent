@@ -23,13 +23,15 @@ def test_anarchy_queue_is_bounded():
 
 def test_democracy_rounds():
     e = make(start_mode="democracy")
-    e.handle(msg("a", "up2"), 0)
-    e.handle(msg("b", "upup"), 1)
-    e.handle(msg("c", "start9"), 2)
+    e.handle(msg("a", "up"), 0)
+    e.handle(msg("b", "UP"), 1)
+    e.handle(msg("c", "start"), 2)
+    e.handle(msg("d", "upleft"), 2)  # one command per vote: not a vote
+    assert e.tally.total == 3
     e.tick(10)
     assert drain(e) == []  # the round (20 s from its first vote) is still open
     e.tick(20)
-    assert drain(e) == ["up", "up"] and e.round_ends_at is None
+    assert drain(e) == ["up"] and e.round_ends_at is None
     for u, t in [("a", "wait"), ("b", "wait"), ("c", "a")]:
         e.handle(msg(u, t), 30)
     e.tick(100)
@@ -92,5 +94,5 @@ def test_mode_ai_switches_in_and_out(monkeypatch):
     assert [m.text for m in e.planner.buffer] == ["go to the pokemon center"]  # chat goes to the AI
     e.handle(msg("me", "!mode democracy", mod=True), 3)
     assert e.mode is Mode.DEMOCRACY and e.planner.buffer == []
-    e.handle(msg("c", "up2"), 3)
+    e.handle(msg("c", "up"), 3)
     assert e.tally.total == 1  # back to voting

@@ -3,13 +3,14 @@
 
 from __future__ import annotations
 
+import math
 import re
 import tomllib
 from dataclasses import dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
-from .commands import ALL_BUTTONS
+from .commands import ALL_BUTTONS, AMOUNT
 
 
 @dataclass
@@ -38,7 +39,6 @@ class AnarchyConfig:
 @dataclass
 class DemocracyConfig:
     window_seconds: float = 20.0
-    max_presses: int = 9
 
 
 @dataclass
@@ -104,7 +104,7 @@ class OverlayConfig:
 PAD_BUTTONS = {"A": "A", "B": "B", "X": "X", "Y": "Y", "LB": "LEFT_SHOULDER", "RB": "RIGHT_SHOULDER",
                "LT": "", "RT": "", "LS": "LEFT_THUMB", "RS": "RIGHT_THUMB", "MENU": "START", "VIEW": "BACK",
                "UP": "DPAD_UP", "DOWN": "DPAD_DOWN", "LEFT": "DPAD_LEFT", "RIGHT": "DPAD_RIGHT"}
-COMMAND_FIELDS = {"button", "stick", "x", "y", "seconds", "toggle", "release", "description"}
+COMMAND_FIELDS = {"button", "stick", "x", "y", "seconds", "toggle", "release", "analog", "description"}
 
 
 def _require(rules: list[tuple[Any, str]], prefix: str = "") -> None:
@@ -126,12 +126,31 @@ def check_command(name: str, spec: Any) -> None:
         (all(-1 <= float(spec.get(k, 0)) <= 1 for k in "xy"), "x and y must be between -1 and 1"),
         (float(spec.get("seconds", 0.1)) > 0, "seconds must be positive"),
         (spec.get("release") or "button" in spec or "stick" in spec, "needs a button, a stick, or release = true"),
+        (not spec.get("analog") or ("stick" in spec and not {"button", "x", "y"} & set(spec))
+         or (spec.get("button") in ("LT", "RT") and "stick" not in spec),
+         "analog = true needs an LT or RT button, or a stick without x and y"),
     ], f"command {name!r}: ")
 
 
+def command_spec(commands: dict[str, dict], command: str) -> dict | None:
+    """The [game.commands] entry a parsed command presses, with its amounts applied: "rt30%" is RT
+    at 30 %, "ls45at30%" the left stick toward 45 degrees (clockwise from up), 30 % of the way."""
+    if command in commands:
+        return commands[command]
+    m = AMOUNT.fullmatch(command)
+    spec = commands.get(m.group(1), {}) if m else {}
+    if not spec.get("analog"):
+        return None
+    number = int(m.group(2))
+    if "button" in spec:  # a trigger: how far
+        return {**spec, "value": number / 100}
+    amount, angle = int(m.group(4) or 100) / 100, math.radians(number)
+    return {**spec, "x": round(amount * math.sin(angle), 3), "y": round(amount * math.cos(angle), 3)}
+
+
 def describe_command(spec: dict) -> str:
-    """What a [game.commands] entry does on the controller, for the log: "A for 0.1s", "D-pad up
-    for 0.1s", "left stick left for 0.6s", "right stick up 50% for 0.3s", "RT on/off"."""
+    """What a command does on the controller, for the log: "A for 0.1s", "D-pad up for 0.1s",
+    "left stick left for 0.6s", "right stick 45° 30% on/off", "RT 30% for 0.1s"."""
     if spec.get("release"):
         return "let go of everything"
     parts = []
@@ -139,12 +158,14 @@ def describe_command(spec: dict) -> str:
         b = spec["button"]
         names = {"LS": "left stick click", "RS": "right stick click", "UP": "D-pad up", "DOWN": "D-pad down",
                  "LEFT": "D-pad left", "RIGHT": "D-pad right"}
-        parts.append(names.get(b, b))
+        value = float(spec.get("value", 1))
+        parts.append(names.get(b, b) + ("" if value >= 1 else f" {value:.0%}"))
     if "stick" in spec:
         x, y = float(spec.get("x", 0)), float(spec.get("y", 0))
-        push = [word + ("" if abs(v) == 1 else f" {abs(v):.0%}")
-                for v, word in ((y, "up" if y > 0 else "down"), (x, "right" if x > 0 else "left")) if v]
-        parts.append(f"{spec['stick']} stick {' '.join(push) or 'centered'}")
+        degrees, amount = round(math.degrees(math.atan2(x, y))) % 360, math.hypot(x, y)
+        direction = {0: "up", 90: "right", 180: "down", 270: "left"}.get(degrees, f"{degrees}°")
+        push = "centered" if amount < 0.005 else direction + ("" if amount > 0.995 else f" {amount:.0%}")
+        parts.append(f"{spec['stick']} stick {push}")
     how = "on/off" if spec.get("toggle") else f"for {float(spec.get('seconds', 0.1)):g}s"
     return f"{' + '.join(parts)} {how}"
 
@@ -162,8 +183,15 @@ class Config:
 
     @property
     def allowed_commands(self) -> frozenset[str]:
-        """The chat words that press something: the [game.commands] names, else [game].buttons."""
-        return frozenset(self.game.commands or (b.lower() for b in self.game.buttons))
+        """Chat words that press something as typed: the [game.commands] names (bar analog sticks,
+        which need a direction), else [game].buttons."""
+        if self.game.commands:
+            return frozenset(self.game.commands) - self.analog("stick")
+        return frozenset(b.lower() for b in self.game.buttons)
+
+    def analog(self, part: str) -> frozenset[str]:
+        """Commands with analog = true on a "button" (a trigger: rt30%) or a "stick" (ls45at30%)."""
+        return frozenset(n for n, s in self.game.commands.items() if s.get("analog") and part in s)
 
     def validate(self) -> None:
         game, backend, meter, ai = self.game, self.backend.type, self.meter, self.ai

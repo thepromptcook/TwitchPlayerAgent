@@ -14,8 +14,8 @@ from typing import AsyncIterable
 
 from .backends import Backend
 from .chat import ChatMessage
-from .commands import parse_anarchy, parse_democracy, parse_mode_vote
-from .config import Config, describe_command
+from .commands import WAIT, parse_command, parse_mode_vote
+from .config import Config, command_spec, describe_command
 from .llm import Planner, unavailable
 from .modes import DemocracyTally, Mode, ModeMeter
 from .overlay import Overlay
@@ -64,20 +64,24 @@ class Engine:
             if changed:
                 self._switch(changed)
         elif self.mode is Mode.ANARCHY:
-            command = parse_anarchy(msg.text, self.cfg.allowed_commands)
+            command = self._command(msg.text)
             if command is not None:
                 self.queue.append(command)
                 log.info("%s: %s", msg.display, command)
                 self.recent.append(f"{msg.display}  {command}")
                 self._wake.set()
-        else:
-            seq = parse_democracy(msg.text, self.cfg.allowed_commands, self.cfg.democracy.max_presses)
-            if seq is not None:
+        else:  # democracy: one command (or "wait") per vote
+            choice = WAIT if msg.text.strip().lower() == WAIT else self._command(msg.text)
+            if choice is not None:
                 if self.round_ends_at is None:  # the first vote opens the round
                     self.round_ends_at = now + self.cfg.democracy.window_seconds
-                self.tally.vote(msg.user, seq)
-                log.info("%s votes %s", msg.display, seq)
-                self.recent.append(f"{msg.display}  {seq}")
+                self.tally.vote(msg.user, choice)
+                log.info("%s votes %s", msg.display, choice)
+                self.recent.append(f"{msg.display}  {choice}")
+
+    def _command(self, text: str) -> str | None:
+        c = self.cfg
+        return parse_command(text, c.allowed_commands, c.analog("button"), c.analog("stick"))
 
     def tick(self, now: float) -> None:
         """Advance the clocks: vote decay on the meter and the democracy round."""
@@ -91,7 +95,8 @@ class Engine:
             winner = self.tally.close()
             if winner is not None:
                 log.info("Democracy chose %s", winner)
-                self.queue.extend(winner.presses())  # "wait" adds nothing
+                if winner != WAIT:
+                    self.queue.append(winner)
                 self.recent.append(f">> {winner}")
                 self._wake.set()
 
@@ -205,7 +210,7 @@ class Engine:
                 self._wake.clear()
                 await self._wake.wait()
                 continue
-            spec = self.cfg.game.commands.get(command)  # a controller command: say what it does
+            spec = command_spec(self.cfg.game.commands, command)  # a controller command: say what it does
             log.info("INPUT %s%s", command, f": {describe_command(spec)}" if spec else "")
             self.pressing = True
             await asyncio.to_thread(backend.press, command)

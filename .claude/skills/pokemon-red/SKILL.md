@@ -11,18 +11,17 @@ this file; the engine is in `twitchplayeragent-core`, the owner's steps in `READ
 ## The original rules (Twitch Plays Pokémon, Season 1, Feb 2014)
 | Original | Here |
 |---|---|
-| Whole chat message = one button, case-insensitive | `parse_anarchy` |
+| Whole chat message = one button, case-insensitive | `parse_command` |
 | A, B, Up, Down, Left, Right, Start | `[game].buttons` default |
 | Select removed after it was used to soft-reset | `select` left out of `buttons` |
 | Anarchy: every input runs, in order | the queue, appended per message |
 | Democracy (from Feb 18): votes tallied, most popular runs | `DemocracyTally`, one vote per user |
-| Compound inputs: `start9`, `upleft`; a `wait` command | `parse_democracy`, ≤ 9 presses |
+| Compound inputs `start9`, `upleft`; a `wait` command | dropped by the owner: one command per vote; `wait` kept |
 | Chat votes `anarchy` / `democracy` like buttons | `parse_mode_vote` |
 | 80 % to enter democracy, 50 % to leave | `to_democracy = 0.8`, `to_anarchy = 0.5` |
 
 The sources don't say, so these are this project's choices (keep them configurable): 20 s rounds
-(reports say 10–30 s), each user's latest vote, a 60 s vote lifetime, `min_votes = 5`. `start9`
-was a famous protest vote: keep it valid.
+(reports say 10–30 s), each user's latest vote, a 60 s vote lifetime, `min_votes = 5`.
 
 ## ROM and saves
 - Never download or commit ROMs. The owner dumps their own cartridge (GB Operator, GBxCart RW) to

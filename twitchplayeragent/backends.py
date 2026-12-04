@@ -11,7 +11,7 @@ import threading
 import time
 from pathlib import Path
 
-from .config import PAD_BUTTONS, Config, KeyboardConfig, PyBoyConfig
+from .config import PAD_BUTTONS, Config, KeyboardConfig, PyBoyConfig, command_spec
 
 log = logging.getLogger(__name__)
 
@@ -79,7 +79,7 @@ class GamepadBackend(Backend):
 
     def __init__(self, commands: dict[str, dict]) -> None:
         self.commands, self.pad = commands, None
-        self.held: set[str] = set()  # toggled buttons
+        self.held: dict[str, float] = {}  # toggled buttons -> how far (below 1 only for triggers)
         self.sticks: dict[str, tuple[float, float]] = {}  # toggled stick positions
 
     def start(self) -> None:
@@ -88,9 +88,9 @@ class GamepadBackend(Backend):
         except ImportError as exc:
             raise SystemExit('Controller games need vgamepad: pip install -e ".[gamepad]" '
                              "(Windows; it also installs the ViGEmBus driver)") from exc
-        self.buttons = {b: getattr(vgamepad.XUSB_BUTTON, "XUSB_GAMEPAD_" + x) for b, x in PAD_BUTTONS.items() if x}
+        self.xusb = {b: getattr(vgamepad.XUSB_BUTTON, "XUSB_GAMEPAD_" + x) for b, x in PAD_BUTTONS.items() if x}
         self.pad = vgamepad.VX360Gamepad()
-        self._apply(set(), {})
+        self._apply({}, {})
         log.info("Virtual Xbox controller connected. If the Xbox app was already open, quit it "
                  "completely (tray icon or Task Manager) and reopen it so Remote Play sees it.")
 
@@ -100,34 +100,35 @@ class GamepadBackend(Backend):
             self.pad.update()
 
     def press(self, command: str) -> None:
-        spec = self.commands.get(command)
+        spec = command_spec(self.commands, command)
         if spec is None:
             return
-        buttons = {spec["button"]} if "button" in spec else set()
+        buttons = {spec["button"]: float(spec.get("value", 1.0))} if "button" in spec else {}
         sticks = {spec["stick"]: (float(spec.get("x", 0)), float(spec.get("y", 0)))} if "stick" in spec else {}
         if spec.get("release"):
             self.held.clear()
             self.sticks.clear()
         elif spec.get("toggle"):
-            if buttons <= self.held and sticks.items() <= self.sticks.items():  # repeated: off
-                self.held -= buttons
+            if buttons.items() <= self.held.items() and sticks.items() <= self.sticks.items():  # repeated: off
+                for name in buttons:
+                    del self.held[name]
                 for stick in sticks:
                     del self.sticks[stick]
-            else:  # on; a new direction on the same stick replaces the old one
-                self.held |= buttons
+            else:  # on; a new amount or direction on the same input replaces the old one
+                self.held.update(buttons)
                 self.sticks.update(sticks)
         else:  # momentary, on top of what's toggled
-            self._apply(self.held | buttons, {**self.sticks, **sticks})
+            self._apply({**self.held, **buttons}, {**self.sticks, **sticks})
             time.sleep(float(spec.get("seconds", 0.1)))
         self._apply(self.held, self.sticks)
         time.sleep(self.GAP)
 
-    def _apply(self, buttons: set[str], sticks: dict[str, tuple[float, float]]) -> None:
+    def _apply(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
         pad = self.pad
-        for name, button in self.buttons.items():
-            (pad.press_button if name in buttons else pad.release_button)(button=button)
-        pad.left_trigger_float(value_float=float("LT" in buttons))
-        pad.right_trigger_float(value_float=float("RT" in buttons))
+        for name, button in self.xusb.items():
+            (pad.press_button if buttons.get(name) else pad.release_button)(button=button)
+        pad.left_trigger_float(value_float=buttons.get("LT", 0.0))
+        pad.right_trigger_float(value_float=buttons.get("RT", 0.0))
         pad.left_joystick_float(*sticks.get("left", (0.0, 0.0)))
         pad.right_joystick_float(*sticks.get("right", (0.0, 0.0)))
         pad.update()

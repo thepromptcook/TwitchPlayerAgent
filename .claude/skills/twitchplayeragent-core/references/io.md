@@ -27,9 +27,10 @@ points `on_frame(w, h, rgba)` and `on_audio(rate, samples)` at the overlay.
   second: re-arm `faulthandler` (stacks to `hang-report.txt` beside the save after a 10 s stall)
   and autosave every `autosave_minutes` (tmp + replace). On exit: save, stop.
 - `GamepadBackend`: a vgamepad `VX360Gamepad` (Windows, ViGEmBus; retired upstream but still
-  installs). Toggled buttons and stick positions persist; a momentary command applies on top for
-  `seconds`, then the toggled state is re-sent; a toggle flips (a new direction on the same stick
-  replaces the old); `release` clears; `stop()` resets the pad. Xbox Remote Play forwards it to a
+  installs). `command_spec` resolves each command (amounts applied). Toggled buttons (with how far,
+  for partial triggers) and stick positions persist; a momentary command applies on top for
+  `seconds`, then the toggled state is re-sent; a toggle flips (a new amount or direction on the
+  same input replaces the old); `release` clears; `stop()` resets the pad. Xbox Remote Play forwards it to a
   console, but the Xbox app only finds controllers when it starts (see `gta6-xbox`).
 - `KeyboardBackend`: keys into a focused external emulator (mGBA): `pydirectinput` on Windows
   (emulators ignore virtual keys), else `pynput`. No picture or sound for the overlay.

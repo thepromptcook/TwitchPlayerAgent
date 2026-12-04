@@ -19,8 +19,7 @@ buttons = ["a", "b", "up", "down", "left", "right", "start"]
 max_queue = 100         # inputs waiting to run; when full, the oldest are dropped so lag stays bounded
 
 [democracy]
-window_seconds = 20     # seconds per voting round (a round opens on its first vote)
-max_presses = 9         # most presses in one compound input, e.g. "start9"
+window_seconds = 20     # seconds per voting round (a round opens on its first vote); one command per vote
 
 [meter]
 to_democracy = 0.80     # share of live votes needed to switch anarchy -> democracy

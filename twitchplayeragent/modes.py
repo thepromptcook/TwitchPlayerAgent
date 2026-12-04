@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from enum import Enum
 
-from .commands import ModeVote, Sequence
+from .commands import ModeVote
 
 
 class Mode(Enum):
@@ -70,29 +70,28 @@ class ModeMeter:
 
 @dataclass
 class DemocracyTally:
-    """One round's votes: one per user (a later message replaces it); ties go to the input that
+    """One round's votes: one per user (a later message replaces it); ties go to the command that
     was voted for first."""
 
     _by_user: dict[str, str] = field(default_factory=dict)
-    _sequences: dict[str, Sequence] = field(default_factory=dict)  # in order of first vote
+    _order: dict[str, None] = field(default_factory=dict)  # commands in order of first vote
 
-    def vote(self, user: str, seq: Sequence) -> None:
-        self._sequences.setdefault(str(seq), seq)
-        self._by_user[user] = str(seq)
+    def vote(self, user: str, command: str) -> None:
+        self._order.setdefault(command)
+        self._by_user[user] = command
 
     def results(self) -> list[tuple[str, int]]:
-        """(input, votes), most first."""
+        """(command, votes), most first."""
         counts = Counter(self._by_user.values())
-        return sorted(((k, counts[k]) for k in self._sequences if counts[k]), key=lambda kv: -kv[1])
+        return sorted(((c, counts[c]) for c in self._order if counts[c]), key=lambda kv: -kv[1])
 
     @property
     def total(self) -> int:
         return len(self._by_user)
 
-    def close(self) -> Sequence | None:
+    def close(self) -> str | None:
         """End the round: the winner (None without votes), then reset."""
         ranked = self.results()
-        winner = self._sequences[ranked[0][0]] if ranked else None
         self._by_user.clear()
-        self._sequences.clear()
-        return winner
+        self._order.clear()
+        return ranked[0][0] if ranked else None

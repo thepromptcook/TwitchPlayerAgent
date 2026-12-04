@@ -65,6 +65,12 @@ def test_every_game_loads_and_has_a_skill(game):
             hold = commands.get(f"hold{n}", {})
             if not hold.get("toggle") or what(hold) != what(commands.get(n, {})):
                 wrong.append(f"hold{n}")
+        analog = {"lt": ("button", "LT"), "rt": ("button", "RT"), "ls": ("stick", "left"), "rs": ("stick", "right")}
+        for n, (key, value) in analog.items():  # ...and amounts and angles: rt30%, ls45at30%, holdls45
+            for name in (n, f"hold{n}"):
+                spec = commands.get(name, {})
+                if spec.get(key) != value or not spec.get("analog") or bool(spec.get("toggle")) != (name != n):
+                    wrong.append(name)
         assert not wrong, f"{game.name}: these must press (or hold) their own input: {wrong}"
     skills = "\n".join(p.read_text(encoding="utf-8") for p in SKILLS.glob("*/SKILL.md"))
     assert f"games/{game.name}" in skills, f"Add a skill for {game.name}"

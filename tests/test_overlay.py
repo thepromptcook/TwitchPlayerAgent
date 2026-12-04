@@ -44,9 +44,9 @@ def test_page_and_state(overlay):
 
 def test_state_in_democracy_and_ai_modes():
     e = Engine(make_cfg(meter={"min_votes": 1, "start_mode": "democracy"}))
-    e.handle(msg("a", "up2"), 0)
+    e.handle(msg("a", "up"), 0)
     s = json.loads(json.dumps(e.overlay_state(5)))  # must be JSON-ready
-    assert s["votes"] == [["up2", 1]] and s["seconds_left"] == 15
+    assert s["votes"] == [["up", 1]] and s["seconds_left"] == 15
 
     ai = Engine(make_cfg(ai={"enabled": True}))
     ai.apply_ai("heading to the gym", ["up"])

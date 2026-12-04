@@ -5,26 +5,29 @@
 - The vocabulary is `Config.allowed_commands` (parser and AI schema alike): `[game].buttons` from
   `ALL_BUTTONS` (a b up down left right start select; `DEFAULT_BUTTONS` leaves out select), or a
   controller game's `[game.commands]` names (lowercase letters, never `wait`/`anarchy`/`democracy`).
-- `parse_anarchy`: one command. `parse_mode_vote`: `anarchy` / `democracy`, in any mode.
-- `parse_democracy`: `wait`, or commands with an optional repeat digit 1–9 run together: `up4`,
-  `upleft`, `up2left3`, `start9`, `a2b`. Tokens match longest name first (`_token_re`, cached per
-  vocabulary: `aim` isn't `a` + leftovers); adjacent repeats merge (`upup` is `up2`, and
-  `str(Sequence)` is the vote key). Rejected: over `max_presses` (9) in total, unknown tokens,
-  `up0`, `up10`, `a+b`, `wait2`.
+- `parse_command`: one command per message in both modes (democracy also takes `wait`); no repeat
+  counts or combined inputs, the owner's simplification (the 2014 stream took `start9`, `upleft`).
+  `parse_mode_vote`: `anarchy` / `democracy`, in any mode.
+- Amounts (`AMOUNT`), for `[game.commands]` entries with `analog = true`: a trigger takes how far,
+  `rt30%` (0–100, the `%` required); a stick needs a direction in degrees clockwise from up, `ls45`
+  (0–360), and may add how far, `ls45at30%`. A number without `%` is always an angle. The canonical
+  text (`ls045at030%` → `ls45at30%`) is the vote key and what the backend gets; `command_spec`
+  (`config.py`) turns it into the entry with `value` or `x`/`y` applied. Analog sticks aren't in
+  `allowed_commands`, so the AI can't use angles.
 
 ## Modes (`modes.py`)
 - `ModeMeter`: each user's latest vote lives `vote_lifetime` (60 s). Anarchy → democracy at a
   democracy share ≥ `to_democracy` (0.80), back at an anarchy share ≥ `to_anarchy` (0.50), never on
   fewer than `min_votes` (5). An idle bar reads 0 % democracy. `threshold_for_switch()` places the
   bar's marker; `force(mode)` (for `!mode`) switches and forgets the votes.
-- `DemocracyTally`: one vote per user per round (a later message replaces it), ties to the input
-  voted first, `close()` returns the winner and resets.
+- `DemocracyTally`: one command per user per round (a later message replaces it), ties to the
+  command voted first, `close()` returns the winner and resets.
 
 ## Engine (`engine.py`)
 One `deque` of presses, `maxlen = [anarchy].max_queue` (oldest dropped):
 - anarchy appends every valid command;
 - democracy: the first vote opens a `window_seconds` round; `tick` closes it and appends the
-  winner's presses (`wait` adds none);
+  winner (`wait` adds nothing);
 - AI (`ai_on`, shown as `Mode.AI`, never set by the meter): every message goes to the `Planner`
   and each decision **replaces** the queue (`apply_ai`); mode votes are ordinary chat;
 - a mode switch clears the queue, tally and round.
