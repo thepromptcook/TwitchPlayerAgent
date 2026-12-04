@@ -164,12 +164,17 @@ def run_away(game):
 
 
 def _walk(game, direction: str) -> str:
-    """Taps a direction until the player stops moving (a wall, a person) or goes to another map."""
+    """Taps a direction until the player stops moving (a wall, a person), goes to another map, or
+    stands on a way outside (a doormat only works with a push toward the map's edge)."""
     start_map, moved = game.memory(MAP), 0
+    doors = {w[:2] for w in warps(game) if w[2] == OUTSIDE}
     while moved < 12 and step(game, direction):
         moved += 1
         if game.memory(MAP) != start_map:
             break
+        if position(game) in doors:
+            x, y = position(game)
+            return f"walked {moved} tiles and stopped on the way out at x {x}, y {y}: leave_building goes through it"
     game.wait(0.8)  # a door or the stairs may still be fading to the next map
     if game.memory(MAP) != start_map:
         return f"went through to {map_name(game.memory(MAP))} after {moved} tiles"

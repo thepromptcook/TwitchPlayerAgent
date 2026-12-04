@@ -282,3 +282,12 @@ def test_pokemon_leaves_the_house_from_anywhere_inside():
                 game = Game(house, Screen(), threading.Event(), 90)
                 game.wait = lambda seconds: None
                 assert run_skill(skills["leave_building"], game) == "outside, in Pallet Town", (floor, x, y)
+
+
+def test_walking_stops_on_the_doormat():
+    """The owner's 9b walked along the bottom row across the doormat into the corner."""
+    skills = load_skills("games/pokemon_red.py")[0]
+    game = Game(RedsHouse(37, 0, 7), Screen(), threading.Event(), 10)
+    game.wait = lambda seconds: None
+    assert run_skill(skills["walk_right"], game) == (
+        "walked 2 tiles and stopped on the way out at x 2, y 7: leave_building goes through it")
