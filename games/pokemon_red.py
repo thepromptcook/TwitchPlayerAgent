@@ -28,3 +28,40 @@ def run_away(game):
         game.press("a")  # "Got away safely!" or "Can't escape!"
         game.wait(0.5)
     return "got away"
+
+
+def _walk(game, direction: str) -> str:
+    """Taps a direction until the player stops moving: a wall, a person, a text box, or a door
+    to another map. The first tap may only turn the player, so it takes two still taps to stop."""
+    start_map, moved, still = game.memory(MAP), 0, 0
+    while moved < 12 and still < 2:
+        before = (game.memory(X), game.memory(Y))
+        game.press(direction)
+        game.wait(0.3)  # one step takes about 16 frames
+        if game.memory(MAP) != start_map:
+            return f"went through to map {game.memory(MAP)} after {moved} tiles"
+        if (game.memory(X), game.memory(Y)) == before:
+            still += 1
+        else:
+            moved, still = moved + 1, 0
+    return f"walked {moved} tiles" + (", then something blocked the way" if still >= 2 else "")
+
+
+@skill("walk up until something blocks the way (up to 12 tiles)", seconds=10)
+def walk_up(game):
+    return _walk(game, "up")
+
+
+@skill("walk down until something blocks the way (up to 12 tiles)", seconds=10)
+def walk_down(game):
+    return _walk(game, "down")
+
+
+@skill("walk left until something blocks the way (up to 12 tiles)", seconds=10)
+def walk_left(game):
+    return _walk(game, "left")
+
+
+@skill("walk right until something blocks the way (up to 12 tiles)", seconds=10)
+def walk_right(game):
+    return _walk(game, "right")

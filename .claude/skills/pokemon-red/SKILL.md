@@ -42,8 +42,12 @@ The sources don't say, so these are this project's choices (keep them configurab
 - `games/pokemon_red.py` (`[game].skills`, the default): `state` reads the emulator's RAM (pret/
   pokered addresses: map `D35E`, x `D362`, y `D361`, battle `D057`, party `D163`, lead HP `D16C`,
   level `D18C`, max HP `D18D`, badges `D356`), so the planner knows the map, position, battle and
-  HP without a picture. `run_away` picks RUN and presses A until `D057` is 0: the pattern for
-  closed-loop skills that read memory instead of the screen.
+  HP. `walk_*` tap a direction until the position stops changing (two still taps: the first may
+  only turn the player) or the map changes, up to 12 tiles. `run_away` picks RUN and presses A
+  until `D057` is 0. Both read memory instead of the screen: the pattern for closed-loop skills.
+- Single taps were the owner's first problem: the 9b planned "up left", which only turned the
+  player, and repeated it every 10 s. Hence the walk skills, `ai_notes` explaining taps, and
+  deciding again right after the steps when there's a goal.
 - With `[ai] screenshots` (on by default) the planner also gets the screen, scaled 4x. Blind, the
   owner's first test (qwen3.5:9b, goal "walk out of the house") walked right into a wall over and over.
 

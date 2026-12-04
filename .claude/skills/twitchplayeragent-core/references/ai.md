@@ -5,8 +5,9 @@ skills (plain Python in the game's skills file) play at frame rate in between. O
 `[ai].enabled = true` at start or `!mode ai` mid-stream (`!mode anarchy|democracy` back).
 
 ## The planner (`Planner.decide(goal, frame, notes)`)
-Every `window_seconds` (10; GTA 3) it's called if chat arrived or a `!goal` is set (with a goal it
-plays on its own). A failed call is logged and the game left as it is.
+Every `window_seconds` (10; GTA 3) it's called if chat arrived; with a `!goal` it plays on its own
+and decides again as soon as its steps are done (0.5 s apart at least; a running skill counts as
+a step). A failed call is logged and the game left as it is.
 - Input: `<goal>` (`!goal <text>` from a mod; `!goal` clears), `<previous_summary>`, `<status>`
   (the skills file's `state(game)` text, then "Running X." or "Last skill: X: how it ended." once,
   and "Still to do: …"; built by `Engine._status` / `_look`) and `<chat>` (repeats collapsed to
@@ -39,7 +40,7 @@ plays on its own). A failed call is logged and the game left as it is.
 ## Skills (`agent.py`, files in `games/`)
 - A skills file (`[game].skills`, Python, loaded by path with `load_skills`) holds functions marked
   `@skill("what it does, for the planner", seconds=20)` and may define `state(game) -> str`.
-  Pokémon: `state` from RAM + `run_away`; GTA: minimap route reading + `drive_route`,
+  Pokémon: `state` from RAM, `walk_up`/`walk_down`/`walk_left`/`walk_right`, `run_away`; GTA: minimap route reading + `drive_route`,
   `run_route`, `shoot_nearest`, `pick_lock`. Skill names must not clash with commands.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`, any order), `press(*commands)` in
   chat words, `hold(buttons={"RT": 0.8}, sticks={"left": (x, y)})` (exactly these, gamepad and log),

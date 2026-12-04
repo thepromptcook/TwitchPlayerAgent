@@ -171,3 +171,42 @@ def test_the_planner_hears_when_its_steps_changed_nothing():
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     statuses = [call["messages"][0]["content"].split("<status>")[1] for call in client.calls]
     assert "changed nothing" not in statuses[0] and "changed nothing" in statuses[1]
+
+
+class Room(LogBackend):
+    """A fake Pokémon room: the player turns on the first tap, then walks until x reaches 6."""
+
+    def __init__(self):
+        super().__init__()
+        self.ram, self.facing = {0xD35E: 38, 0xD362: 3, 0xD361: 6}, "up"
+
+    def memory(self, address):
+        return self.ram.get(address, 0)
+
+    def press(self, command):
+        super().press(command)
+        if command != self.facing:
+            self.facing = command  # a tap toward another way only turns
+        elif self.ram[0xD362] < 6:
+            self.ram[0xD362] += 1
+
+
+def test_pokemon_walks_until_blocked():
+    skills = load_skills("games/pokemon_red.py")[0]
+    game = Game(Room(), Screen(), threading.Event(), 10)
+    game.wait = lambda seconds: None
+    assert run_skill(skills["walk_right"], game) == "walked 3 tiles, then something blocked the way"
+
+
+def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 10, "screenshots": False}))
+    e.set_goal("walk out of the house")
+    client = FakeClient(*[{"summary": "walk", "steps": ["a"]}] * 10)
+    e.planner = Planner(e.cfg, client, e.skills)
+
+    async def chat():
+        yield msg("ash", "go")
+        await asyncio.sleep(1.3)
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
+    assert len(client.calls) >= 2  # not one per 10 s window

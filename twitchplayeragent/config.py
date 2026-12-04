@@ -23,10 +23,12 @@ class GameConfig:
     name: str = "Pokemon Red"
     buttons: list[str] = field(default_factory=lambda: ["a", "b", "up", "down", "left", "right", "start"])
     ai_notes: str = (
-        "Original Game Boy game. Each press is one tap; one tap of a direction turns the "
-        "player or moves one tile. A moves on through text and confirms menu choices, B "
-        "cancels or goes back, and start opens the menu. Chat may say things like \"walk "
-        "into the tall grass\", \"use thunderbolt\" or \"run away\"."
+        "Original Game Boy game. Each press is one tap: a tap of a direction only turns the player "
+        "if they face another way, otherwise moves one tile, so to walk, use the walk skills "
+        "(they keep going until something blocks the way). A moves on through text and confirms "
+        "menu choices, B cancels or goes back, and start opens the menu. Doors and stairs take "
+        "you to another map. Chat may say things like \"walk into the tall grass\", \"use "
+        "thunderbolt\" or \"run away\"."
     )
     commands: dict[str, dict] = field(default_factory=dict)
     skills: str = "games/pokemon_red.py"

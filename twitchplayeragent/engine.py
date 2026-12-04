@@ -219,10 +219,15 @@ class Engine:
 
     async def _ai_loop(self, backend: Backend) -> None:
         loop = asyncio.get_running_loop()
-        deadline = loop.time()
+        deadline = last = loop.time()
         while True:  # a fixed cadence: a slow call shortens the next wait instead of drifting
             deadline = max(deadline + self.cfg.ai.window_seconds, loop.time())
-            await asyncio.sleep(deadline - loop.time())
+            while loop.time() < deadline:  # with a goal, decide again as soon as the steps are done
+                if self.ai_on and self.goal and not (self.queue or self.pressing) and loop.time() - last > 0.5:
+                    deadline = loop.time()
+                    break
+                await asyncio.sleep(0.05)
+            last = loop.time()
             if self.ai_on and (self.planner.buffer or self.goal):  # with a goal it plays on its own
                 self.thinking = True
                 status = self._status()
