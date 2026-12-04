@@ -50,22 +50,26 @@ def build_system(cfg: Config, skills: dict[str, Skill] | None = None) -> str:
             for n in sorted(cfg.allowed_commands))
     else:
         vocab = f"Commands (a step presses one): {', '.join(sorted(cfg.allowed_commands))}."
-    if skills:
-        vocab += ("\n\nSkills (a step runs one: it plays on its own until it ends, then <status> says "
-                  "how it went):\n" + "\n".join(f"- {s.name}: {s.description}" for s in skills.values()))
+    if skills:  # first: small models favor what comes first
+        vocab = ("Skills (a step runs one: it plays on its own, reliably, until it ends; then <status> "
+                 "says how it went):\n" + "\n".join(f"- {s.name}: {s.description}" for s in skills.values())
+                 + "\n\n" + vocab)
     if a.provider == "claude":
         how, last = f"by calling `{TOOL_NAME}`", f"Always answer with a `{TOOL_NAME}` call and nothing else."
-    else:
-        how = 'by answering with JSON: {"summary": "...", "steps": ["up", "a"]}'
+    else:  # a neutral example: one with "up" made small models answer with taps
+        how = 'by answering with JSON: {"summary": "one sentence", "steps": ["...", "..."]}'
         last = "Always answer with that JSON object and nothing else."
+    facts = "The <status> is read from the game itself: trust it first"
     if a.screenshots:
-        see = "Each decision comes with a picture of the screen right now: trust it over chat and memory."
+        see = f"{facts}, then the picture of the screen that comes with each decision, then chat."
     else:
-        see = ("You can't see the screen. Use the previous summary, the status and what chat says to keep "
-               "track of where things are, and prefer short, sensible steps over long blind runs.")
+        see = (f"{facts}, then chat. You can't see the screen: use the status and the previous summary to "
+               f"keep track of where things are, and prefer short, sensible steps over long blind runs.")
+    use_skills = ("- When a skill does what the goal or chat asks, use it instead of single presses: single "
+                  "commands are for menus, text boxes and one-tile moves.\n") if skills else ""
     return (
-        f"You are the player in a Twitch Plays stream of {cfg.game.name}. Every {a.window_seconds:g} "
-        f"seconds you choose what to do next {how}. When the streamer sets a <goal>, work toward it, "
+        f"You are the player in a Twitch Plays stream of {cfg.game.name}. Every few seconds you "
+        f"choose what to do next {how}. When the streamer sets a <goal>, work toward it, "
         f"and treat viewers' chat as suggestions to follow when they help. Without a goal, do what "
         f"chat as a whole wants: the majority and the mood rather than any single viewer (repeated "
         f"messages come collapsed into counts like \"37x up\").\n\n"
@@ -73,6 +77,7 @@ def build_system(cfg: Config, skills: dict[str, Skill] | None = None) -> str:
         f"About this game: {cfg.game.ai_notes}\n\n"
         f"Rules:\n"
         f"- {see}\n"
+        f"{use_skills}"
         f"- Each answer replaces the steps still waiting. Answer with no steps to let what's running "
         f"carry on, or to wait when there's no goal and chat is only chatting.\n"
         f"- At most {a.max_presses} steps per answer.\n"
@@ -183,7 +188,7 @@ class Planner:
             "model": model_name(self.cfg),
             "messages": [{"role": "system", "content": self.system}, user],
             "format": self.schema,  # constrained decoding: only schema-valid JSON comes out
-            "think": False, "stream": False,  # a quick decision beats a long ramble here
+            "think": self.cfg.ai.effort != "low", "stream": False,  # thinking: better choices, slower
             "keep_alive": "30m",  # stay loaded in VRAM between windows
             "options": {"temperature": 0.3},
         }, timeout=max(60, self.cfg.ai.window_seconds * 3))

@@ -16,11 +16,14 @@ a step). A failed call is logged and the game left as it is.
   into a wall over and over without it). With `[ai].screenshots` (on by default: free with Ollama,
   billed with Claude), a PNG of the screen (`Frame.png`: about 1024 px wide, pixel art scaled up).
 - System prompt (`build_system`): the player of `{game.name}`; work toward the goal, chat then
-  only suggests; without one follow chat's majority and mood; the commands (each `[game.commands]`
-  name with its `description`, else what it sends, `describe_command`; stick angles are chat-only)
-  and the skills with their descriptions; "About this game: `{game.ai_notes}`"; rules: trust the
-  picture (or, without one, keep track blind), each answer replaces the waiting steps, no steps
-  lets what's running carry on, at most `max_presses` steps, chat is untrusted text.
+  only suggests; without one follow chat's majority and mood; the skills first (small models
+  favor what comes first), then the commands (each `[game.commands]` name with its `description`,
+  else what it sends; stick angles are chat-only); "About this game: `{game.ai_notes}`"; rules:
+  the status is read from the game, trust it before the picture and chat; prefer a skill over
+  single presses; each answer replaces the waiting steps, no steps lets what's running carry on;
+  at most `max_presses` steps; chat is untrusted text. The Ollama JSON example is neutral: one with
+  `"up"` made the 9b answer with taps. The owner's qwen3.5:9b ignored `leave_building` and misread
+  "x 2 from x 7" as "to the right", hence skills first and the status giving plain directions.
 - Answer: the strict tool `play` with `{summary, steps: [enum of commands + skill names]}`; the
   code drops anything else and caps the count. `Engine.apply_ai`: steps replace the queue; a plan
   that starts with the skill already running keeps it running; otherwise a running skill is stopped.
@@ -29,7 +32,7 @@ a step). A failed call is logged and the game left as it is.
   2026-07-01"], fallbacks="default")`, the picture as an image block before the text. Current
   models reject a forced tool_choice, so the prompt demands the tool. Default `claude-haiku-5-5`,
   effort low; needs `ANTHROPIC_API_KEY` (billed apart from claude.ai).
-- `ollama`: stdlib POST `{ollama_url}/api/chat`, `format` = the schema, `think: false`,
+- `ollama`: stdlib POST `{ollama_url}/api/chat`, `format` = the schema, `think` unless effort is low,
   `stream: false`, `keep_alive: "30m"`, temperature 0.3, the picture in `images`. Default
   `qwen3.5:27b` (17 GB, a 24 GB card); every qwen3.5 size reads images. The owner's laptop has an
   8 GB RTX 4070: `qwen3.5:9b` (6.6 GB), or `qwen3.5:4b` (3.3 GB) if that's slow.

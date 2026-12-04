@@ -268,9 +268,11 @@ class RedsHouse(LogBackend):
 def test_pokemon_leaves_the_house_from_anywhere_inside():
     skills, state = load_skills("games/pokemon_red.py")
     house = RedsHouse(37, 6, 6)
-    assert state(Game(house, Screen(), threading.Event(), 5)).startswith(
-        "In Red's house 1F at x 6, y 6 (x grows to the right, y downward). Exits: x 2, y 7 to outside, "
-        "Pallet Town; x 3, y 7 to outside, Pallet Town; x 7, y 1 to Red's house 2F. Not in a battle.")
+    assert state(Game(house, Screen(), threading.Event(), 5)) == (
+        "In Red's house 1F at x 6, y 6 (x grows to the right, y downward). Exits: x 2, y 7 (4 left and "
+        "1 down) to outside, Pallet Town; x 3, y 7 (3 left and 1 down) to outside, Pallet Town; x 7, y 1 "
+        "(1 right and 5 up) to Red's house 2F. You're inside: leave_building gets you outside from anywhere "
+        "in here. Not in a battle. No Pokémon yet. Badges: 0.")
     for floor in (38, 37):
         for x in range(8):
             for y in range(8):

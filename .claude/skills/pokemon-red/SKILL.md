@@ -44,7 +44,8 @@ The sources don't say, so these are this project's choices (keep them configurab
   `D368`/`D369` (a block is 2x2 steps), warps `D3AE` + 4 bytes each from `D3AF` (y, x, warp,
   map; map `FF` = outside), battle `D057`, party `D163`, lead HP `D16C`, level `D18C`, max HP
   `D18D`, badges `D356`). `state`: the map's name (towns 0-10, routes 12-36, Pallet's buildings
-  37-40), position, every exit and where it leads, battle, HP, badges.
+  37-40), position, every exit with plain directions ("4 left and 1 down") and where it leads, inside
+  a building "leave_building gets you outside from anywhere in here", battle, HP, badges.
 - Skills read memory instead of the screen (closed loops): `walk_*` tap until the position stops
   changing (two still taps: the first may only turn the player) or the map changes;
   `leave_building` takes the nearest way outside (else the stairs), walks there with a

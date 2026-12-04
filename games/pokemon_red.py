@@ -34,15 +34,27 @@ def warps(game) -> list[tuple[int, int, int]]:
             for i in range(min(game.memory(NUMBER_OF_WARPS), 32))]
 
 
+def relative(dx: int, dy: int) -> str:
+    """ "4 left and 1 down": directions a small model doesn't have to work out from coordinates."""
+    ways = []
+    if dx:
+        ways.append(f"{abs(dx)} {'right' if dx > 0 else 'left'}")
+    if dy:
+        ways.append(f"{abs(dy)} {'down' if dy > 0 else 'up'}")
+    return " and ".join(ways) or "where you stand"
+
+
 def state(game) -> str:
     """Where the player is, the ways out of this map, and how the team is doing, for the planner."""
-    m, (x, y) = game.memory, position(game)
-    exits = "; ".join(f"x {wx}, y {wy} to {'outside, ' + map_name(m(LAST_MAP)) if to == OUTSIDE else map_name(to)}"
+    m, (x, y), here = game.memory, position(game), game.memory(MAP)
+    exits = "; ".join(f"x {wx}, y {wy} ({relative(wx - x, wy - y)}) to "
+                      f"{'outside, ' + map_name(m(LAST_MAP)) if to == OUTSIDE else map_name(to)}"
                       for wx, wy, to in warps(game))
+    inside = " You're inside: leave_building gets you outside from anywhere in here." if here > LAST_OUTDOOR_MAP and exits else ""
     hp, max_hp = m(LEAD_HP) << 8 | m(LEAD_HP + 1), m(LEAD_MAX_HP) << 8 | m(LEAD_MAX_HP + 1)
-    return (f"In {map_name(m(MAP))} at x {x}, y {y} (x grows to the right, y downward). "
-            f"Exits: {exits or 'none'}. {BATTLE.get(m(IN_BATTLE), 'in a battle').capitalize()}. "
-            f"{m(PARTY_COUNT)} Pokémon, the first level {m(LEAD_LEVEL)} with {hp}/{max_hp} HP. "
+    team = f"{m(PARTY_COUNT)} Pokémon, the first level {m(LEAD_LEVEL)} with {hp}/{max_hp} HP" if m(PARTY_COUNT) else "No Pokémon yet"
+    return (f"In {map_name(here)} at x {x}, y {y} (x grows to the right, y downward). Exits: {exits or 'none'}."
+            f"{inside} {BATTLE.get(m(IN_BATTLE), 'in a battle').capitalize()}. {team}. "
             f"Badges: {bin(m(BADGES)).count('1')}.")
 
 

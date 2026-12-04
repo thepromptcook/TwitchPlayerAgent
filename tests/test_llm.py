@@ -51,6 +51,8 @@ def test_the_ai_only_knows_the_games_commands():
     skills = load_skills("games/gta6.py")[0]
     with_skills = Planner(gta_cfg(), skills=skills)
     assert "drive_route" in with_skills.steps and "- drive_route: drive along the GPS route" in with_skills.system
+    assert with_skills.system.index("Skills") < with_skills.system.index("Commands")  # small models favor what comes first
+    assert "use it instead of single presses" in with_skills.system
 
 
 def test_the_goal_and_the_picture_reach_the_planner():
