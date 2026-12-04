@@ -291,11 +291,16 @@ class Engine:
         goal = self.goal or view.objective
         if goal != self.working_on:  # a new goal, or the story moved on: count afresh
             self.working_on, self.progress = goal, []
+        idle = not (self.queue or self.pressing)
+        if len(view.options) == 1 and idle and not self.planner.buffer:  # nothing to choose: no model call
+            log.info("AUTO: %s", view.options[0])
+            self.apply_ai(self.ai_summary, view.options)
+            return
         notes = [view.state, self._status()]
         if view.options:
             notes.append(f"Steps you can take now: {'; '.join(view.options)}.")
         decision = await self.planner.decide(goal, view.frame, " ".join(filter(None, notes)), self._progress(),
-                                             view.options, can_finish=bool(self.goal))
+                                             view.options, can_finish=bool(self.goal), idle=idle)
         if decision is not None and self.ai_on:  # a !mode switch may land mid-call
             self.apply_ai(*decision)
 

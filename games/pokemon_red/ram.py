@@ -19,6 +19,7 @@ SCREEN, OVERWORLD_MAP = 0xC3A0, 0xC6E8  # the screen's 20x18 tiles; the map's bl
 TILESET_BANK, TILESET_BLOCKS, TILESET_WALKABLE = 0xD52B, 0xD52C, 0xD530
 TALK_OVER, GRASS_TILE = 0xD532, 0xD535  # tiles you talk across (counters), the grass tile
 FONT_LOADED, JOY_IGNORE = 0xCFC4, 0xCD6B  # bit 0: a text box or menu is up; buttons a scene ignores
+SCRIPTED = 0xD730  # wd730 bits 0, 5, 7: a script moves someone, ignores the buttons, presses them for you
 IN_BATTLE = 0xD057  # 0 none, 1 wild, 2 trainer
 FACING = 0xC109  # 0 down, 4 up, 8 left, $C right
 PARTY_COUNT, PARTY, PARTY_NAMES = 0xD163, 0xD16B, 0xD2B5  # 44 bytes a Pokémon; names 11 bytes
@@ -142,8 +143,9 @@ def text_up(game) -> bool:
 
 
 def scene(game) -> bool:
-    """A scripted scene is moving the player or someone else: the buttons are ignored."""
-    return game.memory(JOY_IGNORE) != 0 and not text_up(game)
+    """A scripted scene is moving the player or someone else (Oak walking up to you in Pallet Town,
+    then leading you to his lab): the buttons are ignored or pressed by the game."""
+    return (game.memory(JOY_IGNORE) != 0 or game.memory(SCRIPTED) & 0xA1 != 0) and not text_up(game)
 
 
 def in_battle(game) -> int:

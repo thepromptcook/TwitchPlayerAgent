@@ -16,7 +16,7 @@ from twitchplayeragent.agent import skill
 from . import battle, story, world
 from .menus import advance_text as read_text
 from .menus import choose, question
-from .ram import (MAP, DIRECTIONS, ENEMY_MON, BATTLE_MON, bag, badges, facing, fighter, in_battle, money, party,
+from .ram import (MAP, cursor, DIRECTIONS, ENEMY_MON, BATTLE_MON, bag, badges, facing, fighter, in_battle, money, party,
                   position, scene, screen_text, text_up, tiles)
 from .world import map_name, map_number, places
 
@@ -54,7 +54,7 @@ def talk(game):
     return read_text(game)
 
 
-@skill("press A through the text on screen until it's gone; stops at a yes/no question or a menu")
+@skill("press A through the text on screen and wait out any scene until you can walk; stops at a yes/no question or a menu")
 def advance_text(game):
     return read_text(game)
 
@@ -153,15 +153,6 @@ def walk(game, how):
         "" if far or moved else ": something is in the way")
 
 
-@skill("wait while a scene plays (someone walks you somewhere)")
-def wait(game):
-    for _ in range(20):
-        game.wait(0.5)
-        if not scene(game):
-            break
-    return "the scene is over" if not scene(game) else "still playing"
-
-
 def objective(game) -> str:
     """What the story says to do next (the AI's goal when the streamer set no !goal)."""
     return story.step(game)[0]
@@ -171,12 +162,13 @@ def options(game) -> list[str]:
     """The steps that make sense right now, so a small model picks from a short list."""
     if in_battle(game):
         return ["fight", "run_away", "advance_text", "a", "b"]
-    if text_up(game):
-        if question(tiles(game)):
+    if text_up(game) or scene(game):  # one option: the engine runs it without asking the model
+        rows = tiles(game)
+        if question(rows):
             return ["answer yes", "answer no", "a", "b"]
-        return ["advance_text", "a", "b", "up", "down"]
-    if scene(game):
-        return ["wait", "advance_text"]
+        if cursor(rows) is not None and "▼" not in screen_text(game):  # a menu (start, a shop)
+            return ["a", "b", "up", "down"]
+        return ["advance_text"]
     here = game.memory(MAP)
     targets = list(story.step(game)[1])
     try:
@@ -208,7 +200,7 @@ def state(game) -> str:
     elif text_up(game):
         told.append(f"{'A yes/no question' if question(tiles(game)) else 'Text'} on screen: {screen_text(game)}")
     elif scene(game):
-        told.append("A scene is playing: wait.")
+        told.append("A scene is playing.")
     else:
         try:
             ways = [(f"{SIDES[hop[1]]} to " if hop[0] == "edge" else "") + map_name(to)

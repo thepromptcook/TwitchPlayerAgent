@@ -198,3 +198,57 @@ def test_crossing_an_edge_lands_where_the_game_puts_you():
     assert world.arrive("up", (60, 0), 17, 206) == (10, 17)
     assert world.arrive("down", (10, 17), 0, 50) == (60, 0)
     assert world.arrive("right", (39, 12), 248, 0) == (0, 4)  # Pewter City east to Route 3: y - 8
+
+
+class OakStopsYou(Kanto):
+    """Pallet Town's scene: Oak's text, him walking up (a script moves him: wd730 bit 0), his
+    warning, then you're free. A clears a text box; each look at wd730 lets the walk go on."""
+
+    def __init__(self) -> None:
+        super().__init__(37, 4, 5)
+        self.stages = ["text", "scene", "scene", "scene", "text", "free"]
+
+    def memory(self, address: int) -> int:
+        stage = self.stages[0]
+        if address == 0xC3A0 + 20 * 14 + 1:
+            return 0x80 if stage == "text" else 0  # an "A" in the text box
+        if address == 0xD730 and stage == "scene":
+            self.stages.pop(0)
+            return 0x01
+        return super().memory(address)
+
+    def press(self, command: str) -> None:
+        super().press(command)
+        if command == "a" and self.stages[0] == "text":
+            self.stages.pop(0)
+
+
+def test_text_and_scenes_are_played_through_without_asking_the_model():
+    """The owner's 9b read Oak's first line, saw the walk end, then answered "carry on" for minutes
+    while his warning sat on screen. Text and scenes now have one option, which the engine runs."""
+    oak = OakStopsYou()
+    game = game_in(oak)
+    assert POKEMON.options(game) == ["advance_text"]
+    assert "waited through a scene" in run_skill(SKILLS["advance_text"], game)
+    assert oak.stages == ["free"] and "travel_to Route 1" in POKEMON.options(game)
+
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05}))
+    client = FakeClient({"summary": "Going north.", "steps": ["walk up"]})
+    e.planner = Planner(e.cfg, client, e.skills)
+    oak = OakStopsYou()
+
+    async def chat():
+        while not client.calls:
+            await asyncio.sleep(0.02)
+        return
+        yield
+
+    import twitchplayeragent.agent as agent
+    real_wait, agent.Game.wait = agent.Game.wait, lambda self, seconds: None
+    try:
+        asyncio.run(asyncio.wait_for(e.run(chat(), oak), timeout=10))
+    finally:
+        agent.Game.wait = real_wait
+    assert oak.stages == ["free"]  # played through before the model was asked anything
+    schema = client.calls[0]["tools"][0]["input_schema"]["properties"]["steps"]
+    assert schema["minItems"] == 1  # nothing running: "carry on" isn't an answer

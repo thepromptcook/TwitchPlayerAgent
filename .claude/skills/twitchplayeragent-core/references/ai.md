@@ -6,13 +6,15 @@ back). The lesson of the owner's qwen3.5:9b tests: what a small model gets wrong
 see or count. Give it facts from the game, a short list of steps that fit the moment, and skills
 that do the how; then it picks well. Pokémon's version: the pokemon-red skill's `references/ai.md`.
 
-## A turn (`Engine._decide`, `Planner.decide(goal, frame, notes, progress, options, can_finish)`)
+## A turn (`Engine._decide`, `Planner.decide(goal, frame, notes, progress, options, can_finish, idle)`)
 - When: every `window_seconds` (10; GTA 3) if chat arrived. While there's something to work on
   (a `!goal`, or the skills' `objective` hook) it decides again as soon as its steps are done (0.5 s
   apart at least), and never while steps of its plan are still waiting unless chat spoke. A failed
   call is logged and the game left as it is.
 - `Engine.view(backend)` reads the hooks into a `View`: `state`, `objective`, `options`, and with
   `[ai].screenshots` (off by default; GTA's file turns it on) a PNG of the screen (`Frame.png`).
+- One option and no chat: the engine runs it without a model call (`AUTO:` in the log). Pokémon
+  uses this for text and scenes, which the owner's 9b left on screen for minutes.
 - Input: `<goal>` (the streamer's `!goal`, else the objective), `<done_so_far>` (`Engine.progress`
   via `_progress`: runs of the same step and the same kind of ending counted, "walk_down 8 times:
   now at x 17, y 10; then walk_left once: …", the last 12; reset when the goal changes),
@@ -21,7 +23,8 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `options`), and `<chat>` (repeats collapsed to `37x up`, above 300 distinct lines an even sample).
 - The answer: the strict tool `play` (Claude) or Ollama `format` with `{summary, steps}`; `steps`
   is an enum of `options` (else every command and skill) plus `done` only for a `!goal`: the game
-  decides when its own objective is done. The summary comes first in the answer and is asked as
+  decides when its own objective is done. With nothing running or waiting (`idle`) `steps` has
+  `minItems` 1: "carry on" would leave the game idle. The summary comes first in the answer and is asked as
   "Done: … Still to do: …", so the model counts before it plans (Ollama doesn't show the model
   the schema's descriptions, so that's in the prompt). The code drops anything else, caps at
   `max_presses`, and cuts after `done`.

@@ -6,8 +6,10 @@
   answer `done` for it (not in its enum); the game says when a step is done. A `!goal` overrides
   it and can be finished with `done`.
 - `options(game)` is the only list the model may pick from (the call's schema enum): in a battle
-  `fight`, `run_away`, `advance_text`, `a`, `b`; with text up `advance_text` (or `answer yes/no`
-  at a question); in a scene `wait`; otherwise `travel_to` the step's places and the maps one can
+  `fight`, `run_away`, `advance_text`, `a`, `b`; at a question `answer yes/no`; in a menu `a`,
+  `b`, `up`, `down`; other text or a scene only `advance_text`, which the engine runs without the
+  model (it presses A through text and waits out scenes: `JoyIgnore` `CD6B`, or `wd730` `D730`
+  bits 0/5/7, until you can walk); otherwise `travel_to` the step's places and the maps one can
   walk to, `go_to` people and signs here, `talk`, `heal`, `train`, `walk <way>`, `a`, `b`, `start`.
 - `state(game)`: place and position, the battle (both sides, our moves and PP, their types and HP
   %) or the screen's text, the ways out one can walk to, the nearest people and signs with plain

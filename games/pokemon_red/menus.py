@@ -3,7 +3,7 @@ letters, so options are found by name and the cursor ▶ is moved next to them."
 
 from __future__ import annotations
 
-from .ram import cursor, find, in_battle, screen_text, text_up, tiles
+from .ram import cursor, find, in_battle, scene, screen_text, text_up, tiles
 
 
 def choose(game, label: str, tries: int = 12) -> bool:
@@ -29,13 +29,20 @@ def question(rows) -> bool:
     return find(rows, "YES") is not None and find(rows, "NO") is not None and cursor(rows) is not None
 
 
-def advance_text(game, answer: str = "", limit: int = 60) -> str:
-    """Presses A through text until it's gone. At a YES/NO question it picks `answer` ("yes"/"no"),
-    or stops and says the question; at another menu it stops. Says what it read."""
+def advance_text(game, answer: str = "", limit: int = 120) -> str:
+    """Presses A through text, and waits out the scenes between (Oak walks up, talks, then leads
+    you to his lab), until you can walk. At a YES/NO question it picks `answer` ("yes"/"no"), or
+    stops and says the question; at another menu it stops. Says what it read."""
     read: list[str] = []
+    waited = False
     for _ in range(limit):
         if not text_up(game) and not in_battle(game):
-            break
+            if scene(game):
+                waited = True
+                game.wait(0.25)
+                continue
+            if not text_up(game):  # a scene can end in more text
+                break
         rows, text = tiles(game), screen_text(game)
         if text and (not read or read[-1] != text):
             read.append(text)
@@ -49,5 +56,8 @@ def advance_text(game, answer: str = "", limit: int = 60) -> str:
             return f"a menu is open: {text}"
         game.press("a")
         game.wait(0.4)
+    else:
+        said = " | ".join(read[-3:])
+        return f"still going after {limit} tries" + (f", read: {said[-300:]}" if said else "")
     said = " | ".join(read[-3:])
-    return f"read: {said[-300:]}" if said else "no text"
+    return (f"read: {said[-300:]}" if said else "no text") + (" (and waited through a scene)" if waited else "")
