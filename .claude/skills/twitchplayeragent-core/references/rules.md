@@ -43,4 +43,5 @@ Streamer commands (first word, any case) are never game input and need `ChatMess
 and the AI loop (fixed cadence; calls only while `ai_on` and chat arrived). When chat ends (a
 replayed file) it waits while `busy` (presses queued or running, an open round, an AI call or
 unread chat), then returns. It logs `user: command`, votes with live counts, `Democracy chose X`
-and `PRESS X`: the owner relies on these to see input working.
+and `PRESS a` (a real button) or, for `[game.commands]`, `INPUT jump: A for 0.1s` (`describe_command`):
+the owner relies on these to see input working, and doesn't want commands called buttons.

@@ -24,6 +24,7 @@ are in the README ("GTA 6 on Xbox").
   Twitch content classification for a mature game.
 
 ## How the commands are mapped
+The terminal logs each one with what it does on the pad, e.g. `INPUT left: left stick -1,+0 for 0.6s`.
 - The Twitch Plays words keep their meaning: `up` `down` `left` `right` push the left stick briefly
   (1 s / 0.6 s; they steer in cars), `a` = RT (shoot), `b` = LT toggle (aim; it locks on).
 - Toggles stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/`goright`

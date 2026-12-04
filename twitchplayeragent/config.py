@@ -128,6 +128,18 @@ def check_command(name: str, spec: Any) -> None:
     ], f"command {name!r}: ")
 
 
+def describe_command(spec: dict) -> str:
+    """What a [game.commands] entry does on the controller, for the log: "A for 0.1s",
+    "left stick -1,+0 for 0.6s", "RT on/off", "let go of everything"."""
+    if spec.get("release"):
+        return "let go of everything"
+    parts = [spec["button"]] if "button" in spec else []
+    if "stick" in spec:
+        parts.append(f"{spec['stick']} stick {float(spec.get('x', 0)):+g},{float(spec.get('y', 0)):+g}")
+    how = "on/off" if spec.get("toggle") else f"for {float(spec.get('seconds', 0.1)):g}s"
+    return f"{' + '.join(parts)} {how}"
+
+
 @dataclass
 class Config:
     twitch: TwitchConfig = field(default_factory=TwitchConfig)

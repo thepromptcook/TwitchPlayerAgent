@@ -15,7 +15,7 @@ from typing import AsyncIterable
 from .backends import Backend
 from .chat import ChatMessage
 from .commands import parse_anarchy, parse_democracy, parse_mode_vote
-from .config import Config
+from .config import Config, describe_command
 from .llm import Planner, unavailable
 from .modes import DemocracyTally, Mode, ModeMeter
 from .overlay import Overlay
@@ -205,7 +205,11 @@ class Engine:
                 self._wake.clear()
                 await self._wake.wait()
                 continue
-            log.info("PRESS %s", command)
+            spec = self.cfg.game.commands.get(command)
+            if spec is None:  # a real button (Pokémon)
+                log.info("PRESS %s", command)
+            else:  # a controller command: say what it does on the pad
+                log.info("INPUT %s: %s", command, describe_command(spec))
             self.pressing = True
             await asyncio.to_thread(backend.press, command)
             self.pressing = False
