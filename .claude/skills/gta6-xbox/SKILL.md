@@ -26,13 +26,14 @@ are in the README ("GTA 6 on Xbox").
 ## How the commands are mapped
 The terminal logs each one with what it does on the pad, e.g. `INPUT left: left stick -1,+0 for 0.6s`.
 - The Twitch Plays words keep their meaning: `up` `down` `left` `right` push the left stick briefly
-  (1 s / 0.6 s; they steer in cars), `a` = RT (shoot), `b` = LT toggle (aim; it locks on).
+  (1 s / 0.6 s; they steer in cars), and `a` `b` `x` `y` press those buttons (the owner wants letters
+  to be their buttons). `shoot` = RT, `aim` = LT toggle (it locks on).
 - Toggles stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/`goright`
   (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI runs on a
   left-stick click), `drive` (RT), `reverse` (LT). Momentary commands act on top, so `left` steers
   while `drive` holds RT.
-- `a` and `drive` share RT, `b` and `reverse` share LT: toggling one turns the shared trigger off.
-- Taps: `jump` A, `crouch` B, `cover` RB, `melee` X, `enter` Y (vehicles, interact), `holster` LB,
+- `shoot` and `drive` share RT, `aim` and `reverse` share LT: toggling one turns the shared trigger off.
+- Named taps: `jump` A, `crouch` B, `cover` RB, `melee` X, `enter` Y (vehicles, interact), `holster` LB,
   `handbrake` A for 0.6 s. Camera: `lookleft`/`lookright`/`lookup`/`lookdown`/`lookback` push the
   right stick briefly; to turn further, raise their `seconds` (or `x`).
 - Not mapped on purpose: View (map), Menu (pause), the D-pad (phone, radio), holding LB (weapon

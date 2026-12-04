@@ -18,16 +18,20 @@ aiming, the target locks on. Commands described as on/off or "until stop" stay a
 repeated or until stop, so turn them off when chat moves on. Chat may say things like \
 "steal that car", "drive to the beach", "shoot him" or "run away"."""
 
-# The words follow Twitch Plays Pokemon: up/down/left/right move, a and b are the triggers (shoot,
-# aim). Not mapped on purpose: View (map), Menu (pause), the D-pad (phone, radio), so chat can't
+# The words follow Twitch Plays Pokemon: up/down/left/right move and a b x y press those buttons;
+# jump, crouch, melee and enter are the same buttons by what they do. Not mapped on purpose: View (map), Menu (pause), the D-pad (phone, radio), so chat can't
 # get stuck in menus.
 [game.commands]
 up        = { stick = "left", y = 1, seconds = 1.0, description = "move forward briefly (steers straight in a car)" }
 down      = { stick = "left", y = -1, seconds = 1.0, description = "move backward briefly" }
 left      = { stick = "left", x = -1, seconds = 0.6, description = "move or steer left briefly" }
 right     = { stick = "left", x = 1, seconds = 0.6, description = "move or steer right briefly" }
-a         = { button = "RT", description = "shoot once" }
-b         = { button = "LT", toggle = true, description = "aim on/off; while aiming, a shoots the locked-on target" }
+a         = { button = "A", description = "the A button: jump or climb (on foot), handbrake tap (in a car)" }
+b         = { button = "B", description = "the B button: crouch or stand up" }
+x         = { button = "X", description = "the X button: punch or melee attack" }
+y         = { button = "Y", description = "the Y button: get in or out of a vehicle, or interact" }
+shoot     = { button = "RT", description = "shoot once" }
+aim       = { button = "LT", toggle = true, description = "aim on/off; while aiming, shoot hits the locked-on target" }
 goup      = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }
 godown    = { stick = "left", y = -1, toggle = true, description = "keep walking backward until stop" }
 goleft    = { stick = "left", x = -1, toggle = true, description = "keep walking left until stop" }
