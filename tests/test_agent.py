@@ -441,3 +441,22 @@ def test_the_ai_picks_a_target_and_the_engine_aims_the_skill(monkeypatch):
     assert "go_to Professor Oak" in sent["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"]
     assert "Steps with a target right now: go_to Blue (your rival); go_to a Poké Ball at x 6, y 3; " in sent["messages"][0]["content"]
     assert (lab.x, lab.y) == (5, 3) and "go_to Professor Oak once: next to Professor Oak" in client.calls[1]["messages"][0]["content"]
+
+
+def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
+    """Oak wasn't in the owner's lab yet: the 9b chose go_to a Pokédex nine times over."""
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
+    e.skills["nudge"] = Skill("nudge", "", lambda game: "next to a Pokédex", 3)
+    client = FakeClient(*[{"summary": "walk up to Oak", "steps": ["nudge"]}] * 5)
+    e.planner = Planner(e.cfg, client, e.skills)
+    e.set_goal("walk up to professor oak")
+    assert "isn't in the status), answer just done too" in e.planner.system
+
+    async def chat():
+        while e.goal:
+            await asyncio.sleep(0.02)
+        return
+        yield
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
+    assert len(client.calls) == 3 and not e.queue

@@ -19,7 +19,7 @@ from .backends import Backend
 from .chat import ChatMessage
 from .commands import WAIT, parse_command, parse_mode_vote
 from .config import Config, command_spec, describe_command
-from .llm import DONE, Planner, counted, unavailable
+from .llm import DONE, Planner, counted, in_daemon_thread, unavailable
 from .modes import DemocracyTally, Mode, ModeMeter
 from .overlay import Overlay
 
@@ -298,15 +298,19 @@ class Engine:
                 self._stop_skill.clear()
                 log.info("SKILL %s", step)
                 game = Game(backend, self.screen, self._stop_skill, self.skills[name].seconds)
-                ended = await asyncio.to_thread(run_skill, self.skills[name], game, target)
+                ended = await in_daemon_thread(run_skill, self.skills[name], game, target)  # Ctrl+C won't wait on it
                 self.outcome = f"{step}: {ended}"
                 log.info("SKILL %s", self.outcome)
                 self.running = None
             else:
                 spec = command_spec(self.cfg.game.commands, step)  # a controller command: say what it does
                 log.info("INPUT %s%s", step, f": {describe_command(spec)}" if spec else "")
-                await asyncio.to_thread(backend.press, step)
+                await in_daemon_thread(backend.press, step)
             if self.goal and self.ai_on:
                 self.progress.append((step, ended))
                 del self.progress[:-500]
+                if ended and self.progress[-3:] == [(step, ended)] * 3:  # the 9b chose a Pokédex 9 times over
+                    log.warning("Goal dropped: %s ended the same way 3 times in a row (%s)", step, ended)
+                    self.goal, self.progress = "", []
+                    self.queue.clear()
             self.pressing = False

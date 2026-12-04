@@ -37,7 +37,11 @@ a step). A failed call is logged and the game left as it is.
   a running skill is stopped. `done` is a queue step: reaching it clears the goal ("Goal reached,
   says the AI"), so AI mode waits for chat or a new `!goal`; no steps with a goal and nothing
   running or waiting counts as `done` (else an empty answer re-asked every half second). With a
-  goal, no new plan while steps are waiting unless chat spoke. Logs and the overlay count repeats
+  goal, no new plan while steps are waiting unless chat spoke. A skill that ends the same way 3
+  times in a row drops the goal ("Goal dropped": Oak wasn't in the owner's lab yet and the 9b chose
+  go_to a Pokédex nine times), and the prompt says to answer `done` with the reason when the goal
+  can't be done here. Skills and presses run in daemon threads too (`in_daemon_thread`): a skill
+  still walking held up Ctrl+C. Logs and the overlay count repeats
   (`walk_down x8`, `counted`).
 - Goals, the owner's tests with qwen3.5:9b: `walk down 10 squares` walked on into the wall (no way
   to finish: `done`); `walk up 5 then left 1` dropped walk_left (a plan 3 s in replaced the rest:
