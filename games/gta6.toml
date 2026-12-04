@@ -51,10 +51,10 @@ rsleft  = { stick = "right", x = -1, seconds = 0.3, description = "right stick l
 rsright = { stick = "right", x = 1, seconds = 0.3, description = "right stick right: turn the camera right" }
 # Shortcuts
 start     = { button = "MENU", description = "same as menu" }
-goup      = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }
-godown    = { stick = "left", y = -1, toggle = true, description = "keep walking backward until stop" }
-goleft    = { stick = "left", x = -1, toggle = true, description = "keep walking left until stop" }
-goright   = { stick = "left", x = 1, toggle = true, description = "keep walking right until stop" }
+goforward   = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }
+gobackward  = { stick = "left", y = -1, toggle = true, description = "keep walking backward until stop" }
+goleftward  = { stick = "left", x = -1, toggle = true, description = "keep walking left until stop" }
+gorightward = { stick = "left", x = 1, toggle = true, description = "keep walking right until stop" }
 sprint    = { stick = "left", y = 1, button = "LS", toggle = true, description = "run forward until stop (GTA VI runs on a left-stick click)" }
 stop      = { release = true, description = "let go of everything: walking, running, aiming, driving" }
 lookleft  = { stick = "right", x = -0.7, seconds = 0.4, description = "turn the camera left" }

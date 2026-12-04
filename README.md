@@ -107,7 +107,7 @@ Every input on the controller has a command named after itself (any case): `a` `
 `lt` `rt` `ls` `rs` (stick clicks) `menu` `view`, the D-pad `up` `down` `left` `right`, and stick
 pushes `lsup` `lsdown` `lsleft` `lsright` (move) and `rsup` `rsdown` `rsleft` `rsright` (camera).
 Shortcuts by what they do: `jump` `crouch` `melee` `enter` `cover` `holster` `shoot` `handbrake`
-`lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`, and `goup`, `sprint`, `drive`, `reverse` and
+`lookleft`/`lookright`/`lookup`/`lookdown`/`lookback`, and `goforward`, `sprint`, `drive`, `reverse` and
 `aim`, which stay on until `stop`. Every command and its timing is in `games/gta6.toml`.
 
 ## Development

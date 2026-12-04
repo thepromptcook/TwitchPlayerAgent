@@ -8,7 +8,7 @@
 - `parse_anarchy`: one command. `parse_mode_vote`: `anarchy` / `democracy`, in any mode.
 - `parse_democracy`: `wait`, or commands with an optional repeat digit 1–9 run together: `up4`,
   `upleft`, `up2left3`, `start9`, `a2b`. Tokens match longest name first (`_token_re`, cached per
-  vocabulary: `goup` isn't `go` + `up`); adjacent repeats merge (`upup` is `up2`, and
+  vocabulary: `lsup` isn't `ls` + `up`); adjacent repeats merge (`upup` is `up2`, and
   `str(Sequence)` is the vote key). Rejected: over `max_presses` (9) in total, unknown tokens,
   `up0`, `up10`, `a+b`, `wait2`.
 

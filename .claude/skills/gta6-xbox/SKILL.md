@@ -30,8 +30,8 @@ are in the README ("GTA 6 on Xbox").
   (1 s / 0.6 s, a step of walking or steering) and `rsup` `rsdown` `rsleft` `rsright` (0.3 s, the
   camera). Chat ignores case, so `RT` works. `test_docs.py` holds every controller game to this.
 - The terminal logs each with what it does on the pad: `INPUT lsleft: left stick left for 0.6s`.
-- Shortcuts that stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/
-  `goright` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
+- Shortcuts that stay on until repeated or `stop` (a `release` command): `goforward`/`gobackward`/`goleftward`/
+  `gorightward` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
   runs on a left-stick click), `drive` (RT), `reverse` (LT), `aim` (LT; it locks on). Momentary
   commands act on top, so `lsleft` steers while `drive` holds RT. `aim` and `reverse` both toggle
   LT: typing one while the other is on turns LT off.

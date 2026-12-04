@@ -15,8 +15,8 @@ from twitchplayeragent.config import load_config
 @pytest.mark.parametrize("game,chat,presses", [
     ([], Path("examples/chat.txt").read_text(encoding="utf-8"),
      ["INPUT start", "INPUT a", "INPUT a", "INPUT a", "INPUT down", "INPUT down", "INPUT right", "INPUT b", "INPUT left"]),
-    (["games/gta6.toml"], "a: goup\nb: steal that car\nc: Y\nd: up2\ne: drive\nf: lsleft\ng: up\nh: lookup\ni: stop\n",
-     ["INPUT goup: left stick up on/off", "INPUT y: Y for 0.1s", "INPUT drive: RT on/off",
+    (["games/gta6.toml"], "a: goforward\nb: steal that car\nc: Y\nd: up2\ne: drive\nf: lsleft\ng: up\nh: lookup\ni: stop\n",
+     ["INPUT goforward: left stick up on/off", "INPUT y: Y for 0.1s", "INPUT drive: RT on/off",
       "INPUT lsleft: left stick left for 0.6s", "INPUT up: D-pad up for 0.1s", "INPUT lookup: right stick up 50% for 0.3s",
       "INPUT stop: let go of everything"]),  # up2 is a democracy input only
 ], ids=["pokemon", "gta6"])
@@ -86,7 +86,7 @@ def test_bad_game_commands_are_explained(tmp_path, command, error):
 
 def test_a_game_file_layers_on_the_main_config():
     cfg = gta_cfg()
-    assert cfg.backend.type == "gamepad" and "goup" in cfg.allowed_commands
+    assert cfg.backend.type == "gamepad" and "goforward" in cfg.allowed_commands
     assert cfg.twitch.channel == "your_channel_name"  # kept from the main config
     assert cfg.democracy.window_seconds == 5  # the game file wins where it says so
     assert cfg.meter.min_votes == 5

@@ -34,7 +34,7 @@ class Sequence:
 
 @lru_cache(maxsize=8)
 def _token_re(allowed: frozenset[str]) -> re.Pattern:
-    names = sorted(allowed, key=len, reverse=True)  # longest first: "goup" isn't "go" + "up"
+    names = sorted(allowed, key=len, reverse=True)  # longest first: "lsup" isn't "ls" + "up"
     return re.compile("(" + "|".join(map(re.escape, names)) + ")([1-9])?")
 
 

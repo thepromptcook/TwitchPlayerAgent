@@ -146,10 +146,10 @@ def test_gamepad_momentary_toggle_and_stop(gamepad):
     gamepad.press("lsleft")  # steer for 0.6 s while accelerating, then straight again
     assert pad.sent[-2][2:4] == (1.0, (-1.0, 0.0)) and pad.sent[-1][2:4] == (1.0, (0.0, 0.0))
     assert gamepad.slept[-2] == 0.6
-    gamepad.press("goup")  # walking forward stays on...
-    gamepad.press("goleft")  # ...a new direction on the same stick replaces it
+    gamepad.press("goforward")  # walking forward stays on...
+    gamepad.press("goleftward")  # ...a new direction on the same stick replaces it
     assert pad.sent[-1][3] == (-1.0, 0.0)
-    gamepad.press("goleft")  # the same command again: off
+    gamepad.press("goleftward")  # the same command again: off
     assert pad.sent[-1][3] == (0.0, 0.0) and pad.sent[-1][2] == 1.0  # still driving
     gamepad.press("stop")  # let go of everything
     assert pad.sent[-1] == released
