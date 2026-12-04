@@ -19,7 +19,7 @@ from .backends import Backend
 from .chat import ChatMessage
 from .commands import WAIT, parse_command, parse_mode_vote
 from .config import Config, command_spec, describe_command
-from .llm import DONE, Planner, unavailable
+from .llm import DONE, Planner, counted, unavailable
 from .modes import DemocracyTally, Mode, ModeMeter
 from .overlay import Overlay
 
@@ -43,6 +43,7 @@ class Engine:
         self.ai_summary = self.goal = ""
         self.running: str | None = None  # the skill playing now
         self.outcome = ""  # how the last skill ended, for the planner's next decision
+        self.progress: list[tuple[str, str]] = []  # (step, how it ended) taken for the goal so far
         self._last_state, self._acted = "", False  # to tell the planner when its steps changed nothing
         self._stop_skill = threading.Event()
         self.recent: deque[str] = deque(maxlen=cfg.overlay.max_lines)  # the overlay's input lines
@@ -144,16 +145,15 @@ class Engine:
 
     def set_goal(self, text: str, by: str = "") -> None:
         """!goal: what AI mode works toward, chat then only suggests ("" clears it)."""
-        self.goal = " ".join(text.split())[:300]
+        self.goal, self.progress = " ".join(text.split())[:300], []
         log.info("Goal %s%s", f"set by {by}: " if by else "set: ", self.goal or "(cleared)")
 
     def apply_ai(self, summary: str, steps: list[str]) -> None:
         """An AI decision: its steps replace those still waiting, and one that starts with the
-        skill already running lets it carry on. No steps lets everything carry on; `done` clears the goal."""
-        if DONE in steps:  # the goal is reached: do what comes before, then stop
-            steps = steps[:steps.index(DONE)]
-            log.info("Goal reached, says the AI: %s", self.goal or "(none was set)")
-            self.goal = ""
+        skill already running lets it carry on. No steps lets everything carry on; `done` clears the
+        goal when it's reached in the queue, and so does no steps with a goal and nothing left to run."""
+        if not steps and self.goal and not (self.running or self.queue):  # nothing left to do for it
+            steps = [DONE]
         self.ai_summary, self._acted = summary, bool(steps)
         if not steps:
             return
@@ -163,7 +163,7 @@ class Engine:
             self._stop_skill.set()
         self.queue.clear()
         self.queue.extend(steps)
-        self.recent.append(f">> {' '.join(steps) or self.running}")
+        self.recent.append(f">> {counted(steps) or self.running}")
         self._wake.set()
 
     def next_press(self) -> str | None:
@@ -242,7 +242,8 @@ class Engine:
                 self._last_state = state
                 if unchanged:  # small models don't notice on their own
                     state += " This is the same as before your last steps: they changed nothing (a wall? a text box?). Try something else."
-                decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status])))
+                decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status])),
+                                                     self._progress())
                 self.thinking = False
                 if decision is not None and self.ai_on:  # a !mode switch may land mid-call
                     self.apply_ai(*decision)
@@ -250,9 +251,22 @@ class Engine:
     def _status(self) -> str:
         """For the planner: the skill running (or how the last one ended) and the steps still waiting."""
         notes = [f"Running {self.running}." if self.running else f"Last skill: {self.outcome}." if self.outcome else "",
-                 f"Still to do: {' '.join(self.queue)}." if self.queue else ""]
+                 f"Steps still waiting: {counted(list(self.queue))}." if self.queue else ""]
         self.outcome = ""  # said once
         return " ".join(filter(None, notes))
+
+    def _progress(self) -> str:
+        """For the planner: the steps taken for the goal so far, repeats counted, each run with how
+        its last step ended ("walk_down 8 times: now at x 17, y 10"). Without it the owner's 9b
+        lost count across decisions and walked on past "walk down 8 squares"."""
+        runs: list[list] = []  # [step, times, how the last one ended]
+        for step, ended in self.progress:
+            if runs and runs[-1][0] == step and runs[-1][2].split(" ")[0] == ended.split(" ")[0]:
+                runs[-1][1:] = [runs[-1][1] + 1, ended]  # same step, same kind of ending ("now at…")
+            else:
+                runs.append([step, 1, ended])
+        told = [f"{s} {'once' if n == 1 else f'{n} times'}" + (f": {e}" if e else "") for s, n, e in runs[-12:]]
+        return ("earlier steps; then " if len(runs) > 12 else "") + "; then ".join(told)
 
     def _look(self, backend: Backend) -> tuple[Frame | None, str]:
         """The picture for the planner (with [ai].screenshots) and the game's own state text."""
@@ -271,17 +285,25 @@ class Engine:
                 self._wake.clear()
                 await self._wake.wait()
                 continue
-            self.pressing = True
+            if step == DONE:  # the AI's steps for the goal are all done, and so is the goal
+                log.info("Goal reached, says the AI: %s", self.goal or "(none was set)")
+                self.goal, self.progress = "", []
+                continue
+            self.pressing, ended = True, ""
             if step in self.skills:  # plays on its own until it ends or the planner moves on
                 self.running = step
                 self._stop_skill.clear()
                 log.info("SKILL %s", step)
                 game = Game(backend, self.screen, self._stop_skill, self.skills[step].seconds)
-                self.outcome = f"{step}: {await asyncio.to_thread(run_skill, self.skills[step], game)}"
+                ended = await asyncio.to_thread(run_skill, self.skills[step], game)
+                self.outcome = f"{step}: {ended}"
                 log.info("SKILL %s", self.outcome)
                 self.running = None
             else:
                 spec = command_spec(self.cfg.game.commands, step)  # a controller command: say what it does
                 log.info("INPUT %s%s", step, f": {describe_command(spec)}" if spec else "")
                 await asyncio.to_thread(backend.press, step)
+            if self.goal and self.ai_on:
+                self.progress.append((step, ended))
+                del self.progress[:-500]
             self.pressing = False

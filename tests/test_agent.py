@@ -207,30 +207,12 @@ def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
     client = FakeClient(*[{"summary": "walk", "steps": ["a"]}] * 10)
     e.planner = Planner(e.cfg, client, e.skills)
 
-    async def chat():
+    async def chat():  # ends once the AI decided twice: with a 10 s window that's a timeout if it waits
         yield msg("ash", "go")
-        await asyncio.sleep(1.3)
+        while len(client.calls) < 2:
+            await asyncio.sleep(0.02)
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
-    assert len(client.calls) >= 2  # not one per 10 s window
-
-
-def test_with_a_goal_the_ai_lets_its_steps_finish():
-    """A new plan mid-way dropped the owner's walk_left after five walk_up."""
-    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
-    e.set_goal("walk up then left")
-    ran = []
-    e.skills["slow"] = Skill("slow", "", lambda game: ran.append(1) or game.wait(0.2) or "ok", 5)
-    client = FakeClient({"summary": "walk", "steps": ["slow"] * 4}, {"summary": "then a", "steps": ["a", "done"]})
-    e.planner = Planner(e.cfg, client, e.skills)
-
-    async def chat():  # no chat: the goal alone drives it
-        await asyncio.sleep(1.5)
-        return
-        yield
-
-    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
-    assert len(ran) == 4 and len(client.calls) == 2 and e.goal == ""  # all four, then: a, done
 
 
 def test_skills_on_the_real_pyboy_backend_end_cleanly():
@@ -315,13 +297,55 @@ def test_walking_stops_on_the_doormat():
         "now at x 2, y 7 (on the way out: leave_building goes through it)")
 
 
-def test_the_ai_says_when_the_goal_is_reached_and_stops():
-    """The owner's '!goal walk down 10 squares': it walked 10, then kept walking into the wall."""
+def test_a_goal_runs_to_done_with_what_was_done_counted():
+    """The owner's '!goal walk down 8 squares then left 1 square': the 9b planned 8 down, then lost
+    count and walked on, and a new plan 3 s in dropped the rest of one. Each decision now sees
+    what's done so far, a plan runs to its end, and done ends the goal."""
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.3, "screenshots": False}))
+    pos = {"x": 17, "y": 2}
+
+    def walker(axis, d):
+        def run(game):
+            game.wait(0.05)  # 8 of them outlast a 0.3 s window
+            pos[axis] += d
+            return f"now at x {pos['x']}, y {pos['y']}"
+        return run
+
+    e.skills["walk_down"] = Skill("walk_down", "", walker("y", 1), 3)
+    e.skills["walk_left"] = Skill("walk_left", "", walker("x", -1), 3)
+    client = FakeClient({"summary": "Nothing done yet: 8 down, then 1 left.", "steps": ["walk_down"] * 8},
+                        {"summary": "8 down done, 1 left to go.", "steps": ["walk_left"]},
+                        {"summary": "8 down and 1 left: done.", "steps": ["done"]},
+                        {"summary": "never asked", "steps": ["walk_down"]})
+    e.planner = Planner(e.cfg, client, e.skills)
+    e.set_goal("walk down 8 squares then left 1 square")
+
+    async def chat():  # no chat: the goal alone drives it, until it's reached
+        while e.goal:
+            await asyncio.sleep(0.02)
+        return
+        yield
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
+    seen = [c["messages"][0]["content"] for c in client.calls]
+    assert len(seen) == 3 and e.goal == "" and pos == {"x": 16, "y": 10}
+    assert "<done_so_far>nothing yet</done_so_far>" in seen[0]
+    assert "<done_so_far>walk_down 8 times: now at x 17, y 10</done_so_far>" in seen[1]
+    assert ("<done_so_far>walk_down 8 times: now at x 17, y 10; then walk_left once: now at x 16, y 10"
+            "</done_so_far>") in seen[2]
+    assert "walk_down x8" in e.recent[0]  # the overlay counts repeats too
+
+
+def test_done_and_no_steps_with_a_goal():
     e = Engine(make_cfg(ai={"enabled": True}))
-    e.set_goal("walk down 10 squares")
     assert "done" in e.planner.steps and "the goal is cleared" in e.planner.system
-    e.apply_ai("Walked 10 squares: done.", ["done"])
-    assert e.goal == "" and not e.queue
     e.set_goal("press a then stop")
     e.apply_ai("one last press", ["a", "done"])
-    assert e.goal == "" and list(e.queue) == ["a"]
+    assert e.goal and list(e.queue) == ["a", "done"]  # cleared when done is reached, after the a
+    e.queue.clear()
+    e.apply_ai("nothing to do", [])  # a goal, nothing running or waiting, no steps: nothing left
+    assert list(e.queue) == ["done"]
+    e.queue.clear()
+    e.running = "walk_down"
+    e.apply_ai("let it walk", [])  # a skill still running: carry on
+    assert not e.queue
