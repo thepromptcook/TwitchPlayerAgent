@@ -51,7 +51,10 @@ a step). A failed call is logged and the game left as it is.
   2026-07-01"], fallbacks="default")`, the picture as an image block before the text. Current
   models reject a forced tool_choice, so the prompt demands the tool. Default `claude-haiku-5-5`,
   effort low; needs `ANTHROPIC_API_KEY` (billed apart from claude.ai).
-- `ollama`: stdlib POST `{ollama_url}/api/chat`, `format` = the schema, `think` unless effort is low,
+- `ollama`: stdlib POST `{ollama_url}/api/chat` in a daemon thread (`in_daemon_thread`: a
+  `to_thread` worker is joined at exit, so Ctrl+C waited on the model), `format` = the schema,
+  `think` unless effort is low (the owner's 9b on an 8 GB laptop 4070: ~50 s a decision, then a
+  60 s timeout: keep low there),
   `stream: false`, `keep_alive: "30m"`, temperature 0.3, the picture in `images`. Default
   `qwen3.5:27b` (17 GB, a 24 GB card); every qwen3.5 size reads images. The owner's laptop has an
   8 GB RTX 4070: `qwen3.5:9b` (6.6 GB), or `qwen3.5:4b` (3.3 GB) if that's slow.

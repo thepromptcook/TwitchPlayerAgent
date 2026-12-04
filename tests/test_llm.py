@@ -185,3 +185,23 @@ def test_ollama_startup_checks(fake_ollama):
     assert "can't read images" in unavailable(cfg)
     cfg.ai.ollama_url = "http://127.0.0.1:9"  # nothing listening
     assert "isn't reachable" in unavailable(cfg)
+
+
+def test_a_slow_local_model_doesnt_hold_up_quitting():
+    """The owner's Ctrl+C waited on a minute of Ollama thinking, then needed a second one."""
+    import time
+    from twitchplayeragent.llm import in_daemon_thread
+
+    assert asyncio.run(in_daemon_thread(lambda a, b: a + b, 2, 3)) == 5
+    with pytest.raises(ValueError):
+        asyncio.run(in_daemon_thread(lambda: int("x")))
+    started = time.monotonic()
+
+    async def give_up():
+        try:
+            await asyncio.wait_for(in_daemon_thread(time.sleep, 30), timeout=0.1)
+        except asyncio.TimeoutError:
+            pass
+
+    asyncio.run(give_up())  # asyncio.run's shutdown would join a to_thread worker for 30 s
+    assert time.monotonic() - started < 2

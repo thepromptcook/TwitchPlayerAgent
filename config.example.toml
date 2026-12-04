@@ -39,7 +39,7 @@ enabled = false
 # "ollama": a free local model. Needs Ollama running and: ollama pull qwen3.5:27b
 provider = "claude"
 model = ""              # empty = claude-haiku-5-5 (claude) or qwen3.5:27b (ollama)
-effort = "low"          # claude: how hard it thinks; ollama: "medium" or "high" lets it think first (better, slower)
+effort = "low"          # claude: how hard it thinks; ollama: "medium" or "high" lets it think first (about a minute a decision for qwen3.5:9b on an 8 GB laptop GPU)
 ollama_url = "http://localhost:11434"
 window_seconds = 10     # seconds between decisions
 max_presses = 9         # steps (commands or skills) per decision
