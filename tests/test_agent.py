@@ -191,11 +191,14 @@ class Room(LogBackend):
             self.ram[0xD362] += 1
 
 
-def test_pokemon_walks_until_blocked():
+def test_pokemon_walks_one_tile_at_a_time():
+    """The owner's 9b wrote "walk up 5 squares" as walk_up five times."""
     skills = load_skills("games/pokemon_red.py")[0]
     game = Game(Room(), Screen(), threading.Event(), 10)
     game.wait = lambda seconds: None
-    assert run_skill(skills["walk_right"], game) == "walked 3 tiles, then something blocked the way"
+    outcomes = [run_skill(skills["walk_right"], game) for _ in range(4)]
+    assert outcomes[0].startswith("now at x 4") and outcomes[2].startswith("now at x 6")
+    assert outcomes[3].startswith("blocked: something is in the way right of x 6")
 
 
 def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
@@ -210,6 +213,24 @@ def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     assert len(client.calls) >= 2  # not one per 10 s window
+
+
+def test_with_a_goal_the_ai_lets_its_steps_finish():
+    """A new plan mid-way dropped the owner's walk_left after five walk_up."""
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
+    e.set_goal("walk up then left")
+    ran = []
+    e.skills["slow"] = Skill("slow", "", lambda game: ran.append(1) or game.wait(0.2) or "ok", 5)
+    client = FakeClient({"summary": "walk", "steps": ["slow"] * 4}, {"summary": "then a", "steps": ["a", "done"]})
+    e.planner = Planner(e.cfg, client, e.skills)
+
+    async def chat():  # no chat: the goal alone drives it
+        await asyncio.sleep(1.5)
+        return
+        yield
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
+    assert len(ran) == 4 and len(client.calls) == 2 and e.goal == ""  # all four, then: a, done
 
 
 def test_skills_on_the_real_pyboy_backend_end_cleanly():
@@ -289,8 +310,9 @@ def test_walking_stops_on_the_doormat():
     skills = load_skills("games/pokemon_red.py")[0]
     game = Game(RedsHouse(37, 0, 7), Screen(), threading.Event(), 10)
     game.wait = lambda seconds: None
+    assert run_skill(skills["walk_right"], game) == "now at x 1, y 7"
     assert run_skill(skills["walk_right"], game) == (
-        "walked 2 tiles and stopped on the way out at x 2, y 7: leave_building goes through it")
+        "now at x 2, y 7 (on the way out: leave_building goes through it)")
 
 
 def test_the_ai_says_when_the_goal_is_reached_and_stops():

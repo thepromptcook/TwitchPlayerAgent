@@ -164,38 +164,35 @@ def run_away(game):
 
 
 def _walk(game, direction: str) -> str:
-    """Taps a direction until the player stops moving (a wall, a person), goes to another map, or
-    stands on a way outside (a doormat only works with a push toward the map's edge)."""
-    start_map, moved = game.memory(MAP), 0
+    """One tile, turning first if needed: the owner's 9b wrote "walk up 5" as walk_up five times."""
+    here = game.memory(MAP)
+    if not step(game, direction):
+        x, y = position(game)
+        return f"blocked: something is in the way {direction} of x {x}, y {y}"
+    game.wait(0.1)
+    if game.memory(MAP) != here:
+        game.wait(0.8)  # a door or the stairs fading to the next map
+        return f"went through to {map_name(game.memory(MAP))}"
+    x, y = position(game)
     doors = {w[:2] for w in warps(game) if w[2] == OUTSIDE}
-    while moved < 12 and step(game, direction):
-        moved += 1
-        if game.memory(MAP) != start_map:
-            break
-        if position(game) in doors:
-            x, y = position(game)
-            return f"walked {moved} tiles and stopped on the way out at x {x}, y {y}: leave_building goes through it"
-    game.wait(0.8)  # a door or the stairs may still be fading to the next map
-    if game.memory(MAP) != start_map:
-        return f"went through to {map_name(game.memory(MAP))} after {moved} tiles"
-    return f"walked {moved} tiles" + ("" if moved == 12 else ", then something blocked the way")
+    return f"now at x {x}, y {y}" + (" (on the way out: leave_building goes through it)" if (x, y) in doors else "")
 
 
-@skill("walk up (y gets smaller) until something blocks the way, up to 12 tiles", seconds=10)
+@skill("one tile up (y gets smaller), turning first if needed; repeat it to walk further", seconds=3)
 def walk_up(game):
     return _walk(game, "up")
 
 
-@skill("walk down (y gets bigger) until something blocks the way, up to 12 tiles", seconds=10)
+@skill("one tile down (y gets bigger), turning first if needed; repeat it to walk further", seconds=3)
 def walk_down(game):
     return _walk(game, "down")
 
 
-@skill("walk left (x gets smaller) until something blocks the way, up to 12 tiles", seconds=10)
+@skill("one tile left (x gets smaller), turning first if needed; repeat it to walk further", seconds=3)
 def walk_left(game):
     return _walk(game, "left")
 
 
-@skill("walk right (x gets bigger) until something blocks the way, up to 12 tiles", seconds=10)
+@skill("one tile right (x gets bigger), turning first if needed; repeat it to walk further", seconds=3)
 def walk_right(game):
     return _walk(game, "right")

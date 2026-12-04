@@ -46,8 +46,9 @@ The sources don't say, so these are this project's choices (keep them configurab
   `D18D`, badges `D356`). `state`: the map's name (towns 0-10, routes 12-36, Pallet's buildings
   37-40), position, every exit with plain directions ("4 left and 1 down") and where it leads, inside
   a building "leave_building gets you outside from anywhere in here", battle, HP, badges.
-- Skills read memory instead of the screen (closed loops): `walk_*` tap until the position stops
-  changing (two still taps: the first may only turn the player) or the map changes;
+- Skills read memory instead of the screen (closed loops): `walk_*` walk one tile (two taps at most:
+  the first may only turn the player) and say where that left them; the owner's 9b wrote "walk up
+  5" as walk_up five times, so one tile each is what small models expect;
   `leave_building` takes the nearest way outside (else the stairs), walks there with a
   breadth-first path that learns walls and people by bumping, then goes through (stairs on
   stepping in; a doormat at the map's edge needs a push toward the edge; an exit the player stands

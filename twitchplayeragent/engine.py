@@ -232,7 +232,9 @@ class Engine:
                     break
                 await asyncio.sleep(0.05)
             last = loop.time()
-            if self.ai_on and (self.planner.buffer or self.goal):  # with a goal it plays on its own
+            busy = self.goal and (self.queue or self.pressing) and not self.planner.buffer
+            if self.ai_on and (self.planner.buffer or self.goal) and not busy:  # with a goal it plays on its own
+                # (and lets its steps finish: a new plan mid-way dropped the owner's walk_left)
                 self.thinking = True
                 status = self._status()
                 frame, state = await asyncio.to_thread(self._look, backend)
