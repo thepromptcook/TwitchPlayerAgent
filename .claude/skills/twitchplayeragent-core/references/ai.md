@@ -10,8 +10,10 @@ plays on its own). A failed call is logged and the game left as it is.
 - Input: `<goal>` (`!goal <text>` from a mod; `!goal` clears), `<previous_summary>`, `<status>`
   (the skills file's `state(game)` text, then "Running X." or "Last skill: X: how it ended." once,
   and "Still to do: …"; built by `Engine._status` / `_look`) and `<chat>` (repeats collapsed to
-  `37x up`, above 300 distinct lines an even sample, `(nothing new)` when quiet). With
-  `[ai].screenshots`, a PNG of the screen (`Frame.png`: about 1024 px wide, pixel art scaled up).
+  `37x up`, above 300 distinct lines an even sample, `(nothing new)` when quiet). When the state
+  text is the same as before its last steps, the status says they changed nothing (the 9b walked
+  into a wall over and over without it). With `[ai].screenshots` (on by default: free with Ollama,
+  billed with Claude), a PNG of the screen (`Frame.png`: about 1024 px wide, pixel art scaled up).
 - System prompt (`build_system`): the player of `{game.name}`; work toward the goal, chat then
   only suggests; without one follow chat's majority and mood; the commands (each `[game.commands]`
   name with its `description`, else what it sends, `describe_command`; stick angles are chat-only)

@@ -155,3 +155,19 @@ def test_the_engine_runs_a_skill_step_and_keeps_how_it_went():
     asyncio.run(asyncio.wait_for(e.run(chat(), backend), timeout=5))
     assert backend.pressed == ["a"] and e.outcome == "spin: spun"  # the planner hears it next time
     assert e._status() == "Last skill: spin: spun." and e._status() == ""  # said once
+
+
+def test_the_planner_hears_when_its_steps_changed_nothing():
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
+    e.game_state = lambda game: "Map 38, x 3, y 6."  # walking into a wall: the state never changes
+    client = FakeClient(*[{"summary": "go right", "steps": ["right"]}] * 3)
+    e.planner = Planner(e.cfg, client, e.skills)
+
+    async def chat():
+        for text in ("go right", "right!", "right"):
+            yield msg("ash", text)
+            await asyncio.sleep(0.12)
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
+    statuses = [call["messages"][0]["content"].split("<status>")[1] for call in client.calls]
+    assert "changed nothing" not in statuses[0] and "changed nothing" in statuses[1]

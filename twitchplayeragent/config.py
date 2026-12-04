@@ -61,7 +61,7 @@ class AIConfig:
     ollama_url: str = "http://localhost:11434"
     window_seconds: float = 10.0
     max_presses: int = 9
-    screenshots: bool = False
+    screenshots: bool = True
 
 
 @dataclass

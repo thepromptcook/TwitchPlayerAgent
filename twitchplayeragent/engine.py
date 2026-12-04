@@ -43,6 +43,7 @@ class Engine:
         self.ai_summary = self.goal = ""
         self.running: str | None = None  # the skill playing now
         self.outcome = ""  # how the last skill ended, for the planner's next decision
+        self._last_state, self._acted = "", False  # to tell the planner when its steps changed nothing
         self._stop_skill = threading.Event()
         self.recent: deque[str] = deque(maxlen=cfg.overlay.max_lines)  # the overlay's input lines
         saved = Path(cfg.overlay.ticker_file)  # the last !ticker beats the config default
@@ -149,7 +150,7 @@ class Engine:
     def apply_ai(self, summary: str, steps: list[str]) -> None:
         """An AI decision: its steps replace those still waiting, and one that starts with the
         skill already running lets it carry on. No steps lets everything carry on."""
-        self.ai_summary = summary
+        self.ai_summary, self._acted = summary, bool(steps)
         if not steps:
             return
         if steps[0] == self.running:
@@ -226,6 +227,10 @@ class Engine:
                 self.thinking = True
                 status = self._status()
                 frame, state = await asyncio.to_thread(self._look, backend)
+                unchanged = state and state == self._last_state and self._acted
+                self._last_state = state
+                if unchanged:  # small models don't notice on their own
+                    state += " This is the same as before your last steps: they changed nothing (a wall? a text box?). Try something else."
                 decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status])))
                 self.thinking = False
                 if decision is not None and self.ai_on:  # a !mode switch may land mid-call

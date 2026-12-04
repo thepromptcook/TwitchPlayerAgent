@@ -43,7 +43,7 @@ effort = "low"          # claude only
 ollama_url = "http://localhost:11434"
 window_seconds = 10     # seconds between decisions
 max_presses = 9         # steps (commands or skills) per decision
-screenshots = false     # send a picture of the game with each decision (costs more; Ollama needs a vision model)
+screenshots = true      # send a picture of the game with each decision (free with Ollama; billed with Claude)
 
 [backend]
 type = "pyboy"          # "pyboy" (built-in emulator), "keyboard" (external emulator) or "log";

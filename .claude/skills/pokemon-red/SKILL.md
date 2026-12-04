@@ -44,8 +44,8 @@ The sources don't say, so these are this project's choices (keep them configurab
   level `D18C`, max HP `D18D`, badges `D356`), so the planner knows the map, position, battle and
   HP without a picture. `run_away` picks RUN and presses A until `D057` is 0: the pattern for
   closed-loop skills that read memory instead of the screen.
-- `[ai] screenshots` is off by default for Pokémon (cost); turn it on and the planner also gets
-  the screen, scaled 4x.
+- With `[ai] screenshots` (on by default) the planner also gets the screen, scaled 4x. Blind, the
+  owner's first test (qwen3.5:9b, goal "walk out of the house") walked right into a wall over and over.
 
 ## Streaming
 - The owner's OBS steps are in the README (one Browser Source carries picture and sound; the PyBoy

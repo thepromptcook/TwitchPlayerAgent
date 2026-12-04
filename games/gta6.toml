@@ -72,5 +72,4 @@ max_queue = 10      # commands last up to a second each: keep the backlog short
 window_seconds = 5  # 20 s rounds suit Pokemon, not driving
 
 [ai]
-screenshots = true  # the planner sees the Xbox app's window with each decision
 window_seconds = 3  # decide every 3 s: skills keep playing in between

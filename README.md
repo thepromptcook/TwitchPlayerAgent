@@ -80,8 +80,8 @@ the next steps. Give it a goal with `!goal beat the first gym` (you and your mod
 it) and it plays on its own toward it, taking chat as suggestions. Steps are commands, or the
 game's **skills**: routines that play on their own for a while, at full speed, like following the
 GPS route in GTA or running from a battle in Pokémon. It knows the game's state (Pokémon's map,
-position and HP, read from the emulator; GTA's route on the minimap), sees the screen with
-`[ai] screenshots = true` (on for GTA), and the overlay shows what it's doing. Choose it with
+position and HP, read from the emulator; GTA's route on the minimap), sees the screen (`[ai] screenshots`,
+on by default), and the overlay shows what it's doing. Choose it with
 `provider`:
 
 - **`"claude"`** (the best decisions): `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`
