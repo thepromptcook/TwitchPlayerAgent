@@ -77,7 +77,8 @@ port 8080 is taken, set `[overlay].port`.
 `!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Every few seconds it
 reads chat, commands like `up` or plain English like "go heal at the Pokémon Center", and picks
 the next steps. Give it a goal with `!goal beat the first gym` (you and your mods; `!goal` clears
-it) and it plays on its own toward it, taking chat as suggestions. Steps are commands, or the
+it) and it plays on its own toward it, taking chat as suggestions, until it says the goal is
+reached. Steps are commands, or the
 game's **skills**: routines that play on their own for a while, at full speed, like following the
 GPS route in GTA or running from a battle in Pokémon. It knows the game's state (Pokémon's map,
 position and HP, read from the emulator; GTA's route on the minimap), sees the screen (`[ai] screenshots`,

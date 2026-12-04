@@ -19,7 +19,7 @@ from .backends import Backend
 from .chat import ChatMessage
 from .commands import WAIT, parse_command, parse_mode_vote
 from .config import Config, command_spec, describe_command
-from .llm import Planner, unavailable
+from .llm import DONE, Planner, unavailable
 from .modes import DemocracyTally, Mode, ModeMeter
 from .overlay import Overlay
 
@@ -149,7 +149,11 @@ class Engine:
 
     def apply_ai(self, summary: str, steps: list[str]) -> None:
         """An AI decision: its steps replace those still waiting, and one that starts with the
-        skill already running lets it carry on. No steps lets everything carry on."""
+        skill already running lets it carry on. No steps lets everything carry on; `done` clears the goal."""
+        if DONE in steps:  # the goal is reached: do what comes before, then stop
+            steps = steps[:steps.index(DONE)]
+            log.info("Goal reached, says the AI: %s", self.goal or "(none was set)")
+            self.goal = ""
         self.ai_summary, self._acted = summary, bool(steps)
         if not steps:
             return

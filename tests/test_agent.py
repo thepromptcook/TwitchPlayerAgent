@@ -291,3 +291,15 @@ def test_walking_stops_on_the_doormat():
     game.wait = lambda seconds: None
     assert run_skill(skills["walk_right"], game) == (
         "walked 2 tiles and stopped on the way out at x 2, y 7: leave_building goes through it")
+
+
+def test_the_ai_says_when_the_goal_is_reached_and_stops():
+    """The owner's '!goal walk down 10 squares': it walked 10, then kept walking into the wall."""
+    e = Engine(make_cfg(ai={"enabled": True}))
+    e.set_goal("walk down 10 squares")
+    assert "done" in e.planner.steps and "the goal is cleared" in e.planner.system
+    e.apply_ai("Walked 10 squares: done.", ["done"])
+    assert e.goal == "" and not e.queue
+    e.set_goal("press a then stop")
+    e.apply_ai("one last press", ["a", "done"])
+    assert e.goal == "" and list(e.queue) == ["a"]

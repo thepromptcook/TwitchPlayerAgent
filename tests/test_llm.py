@@ -37,11 +37,11 @@ def ai_cfg(**ai):
 
 def test_the_ai_only_knows_the_games_commands():
     pokemon = Planner(Config())
-    assert pokemon.schema["properties"]["steps"]["items"]["enum"] == ["a", "b", "down", "left", "right", "start", "up"]
+    assert pokemon.schema["properties"]["steps"]["items"]["enum"] == ["a", "b", "down", "left", "right", "start", "up", "done"]
     assert pokemon.tool["strict"] is True and pokemon.tool["input_schema"] is pokemon.schema
     gta = Planner(gta_cfg())
     angles = {"ls", "rs", "holdls", "holdrs"}  # chat-only: they need a direction like ls45
-    assert set(gta.schema["properties"]["steps"]["items"]["enum"]) == set(gta.cfg.game.commands) - angles
+    assert set(gta.schema["properties"]["steps"]["items"]["enum"]) == set(gta.cfg.game.commands) - angles | {"done"}
     assert "- drive: accelerate on/off" in gta.system and "Grand Theft Auto VI" in gta.system
     cfg = ai_cfg()
     cfg.game.name, cfg.game.ai_notes = "Tetris", "Left and right move the piece."
