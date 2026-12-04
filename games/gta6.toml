@@ -18,7 +18,7 @@ aiming, the target locks on. Commands described as on/off or "until stop" stay a
 repeated or until stop, so turn them off when chat moves on. Chat may say things like \
 "steal that car", "drive to the beach", "shoot him" or "run away"."""
 
-# The words follow Twitch Plays Pokemon: up/down/left/right move and a b x y press those buttons;
+# The words follow Twitch Plays Pokemon: up/down/left/right move and a b x y rt lt press those buttons;
 # jump, crouch, melee and enter are the same buttons by what they do. Not mapped on purpose: View (map), Menu (pause), the D-pad (phone, radio), so chat can't
 # get stuck in menus.
 [game.commands]
@@ -30,6 +30,8 @@ a         = { button = "A", description = "the A button: jump or climb (on foot)
 b         = { button = "B", description = "the B button: crouch or stand up" }
 x         = { button = "X", description = "the X button: punch or melee attack" }
 y         = { button = "Y", description = "the Y button: get in or out of a vehicle, or interact" }
+rt        = { button = "RT", description = "the right trigger: shoot once (on foot), accelerate briefly (in a car)" }
+lt        = { button = "LT", description = "the left trigger: aim briefly (on foot), brake briefly (in a car)" }
 shoot     = { button = "RT", description = "shoot once" }
 aim       = { button = "LT", toggle = true, description = "aim on/off; while aiming, shoot hits the locked-on target" }
 goup      = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }

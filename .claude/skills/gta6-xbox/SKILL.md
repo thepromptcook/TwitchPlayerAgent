@@ -26,7 +26,7 @@ are in the README ("GTA 6 on Xbox").
 ## How the commands are mapped
 The terminal logs each one with what it does on the pad, e.g. `INPUT left: left stick -1,+0 for 0.6s`.
 - The Twitch Plays words keep their meaning: `up` `down` `left` `right` push the left stick briefly
-  (1 s / 0.6 s; they steer in cars), and `a` `b` `x` `y` press those buttons (the owner wants letters
+  (1 s / 0.6 s; they steer in cars), and `a` `b` `x` `y` `rt` `lt` press those buttons (the owner wants letters
   to be their buttons). `shoot` = RT, `aim` = LT toggle (it locks on).
 - Toggles stay on until repeated or `stop` (a `release` command): `goup`/`godown`/`goleft`/`goright`
   (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI runs on a
