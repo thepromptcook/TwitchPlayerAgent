@@ -1,0 +1,192 @@
+"""Pokémon Red's skills on a simulated Kanto (tests/pokemon_world.py) and simulated screens: routes,
+walking, people, menus, battles, the story and what the AI may pick. The real game hasn't run them:
+the owner's logs/last-run.log and !look are how they get checked there."""
+
+import asyncio
+import threading
+
+from conftest import FakeClient, make_cfg
+from pokemon_world import ROM, Kanto
+
+from twitchplayeragent.agent import Game, Screen, load_skills, run_skill
+from twitchplayeragent.backends import LogBackend
+from twitchplayeragent.engine import Engine
+from twitchplayeragent.llm import Planner
+
+SKILLS, POKEMON = load_skills("games/pokemon_red")
+world = POKEMON.world
+TEXT = {v: k for k, v in POKEMON.ram.CHARS.items() if len(v) == 1}
+
+
+def game_in(backend, seconds: float = 120) -> Game:
+    game = Game(backend, Screen(), threading.Event(), seconds)
+    game.wait = lambda seconds: None  # no real waiting
+    return game
+
+
+def test_routes_only_follow_ways_that_can_be_walked():
+    """Route 1's halves meet only through the gate, like Route 2's around Viridian Forest."""
+    game = game_in(Kanto())
+    hops = world.route(ROM, 37, world.ways_out(game), 1)
+    assert [to for _, to in hops] == [0, 12, 47, 12, 1]
+    assert hops[2][0] == ("warp", 4, 10)  # into the gate from the south half
+
+
+def test_travel_walks_to_another_town_through_doors_edges_and_the_gate():
+    kanto = Kanto(37, 4, 5)
+    assert run_skill(SKILLS["travel_to"], game_in(kanto), "Viridian City").startswith("arrived in Viridian City")
+    assert kanto.map == 1
+    went = [p for p in kanto.pressed if p in ("up", "down", "left", "right")]
+    assert len(went) < 80  # no wandering: a planned path, not bumping around
+
+
+def test_go_to_walks_next_to_someone_and_faces_them():
+    kanto = Kanto(40, 5, 10, last=0)
+    game = game_in(kanto)
+    assert "Professor Oak" in world.places(game)
+    assert run_skill(SKILLS["go_to"], game, "Professor Oak").startswith("next to Professor Oak")
+    assert (kanto.x, kanto.y, kanto.facing) == (5, 3, "up")
+    assert run_skill(SKILLS["go_to"], game, "a Poké Ball at x 7, y 3").startswith("next to a Poké Ball")
+    assert abs(kanto.x - 7) + abs(kanto.y - 3) == 1
+
+
+def test_ledges_are_one_way_down():
+    walls = world.Walls()
+    walls.tileset, walls.width, walls.height, walls.open_tiles = 0, 3, 5, {0x2C}
+    walls.tiles = {(x, y): 0x2C for x in range(3) for y in range(5)}
+    walls.tiles.update({(0, 2): 0x37, (1, 2): 0x37, (2, 2): 0x37})  # a ledge across the route
+    assert walls.path((1, 0), {(1, 4)}) == ["down", "down", "down"]  # the middle one jumps 2
+    assert walls.path((1, 4), {(1, 0)}) is None  # no way back up
+
+
+def test_the_ai_gets_a_short_list_that_fits_the_moment():
+    kanto = Kanto(37, 4, 5)
+    game = game_in(kanto)
+    free = POKEMON.options(game)
+    assert "travel_to Route 1" in free and "go_to Mom" in free and "walk up all the way" in free
+    assert "fight" not in free and "answer yes" not in free
+    assert "Ways out you can walk to: Pallet Town. Here: Mom (2 up)." in POKEMON.state(game)
+    kanto.ram[0xD057] = 1  # a wild battle
+    assert POKEMON.options(game) == ["fight", "run_away", "advance_text", "a", "b"]
+    kanto.ram[0xD057], kanto.ram[0xC3A0 + 20 * 14 + 1] = 0, 0x80  # an "A" in a text box
+    assert POKEMON.options(game)[0] == "advance_text"
+
+
+def test_the_story_comes_from_the_games_own_flags():
+    kanto = Kanto()
+    game = game_in(kanto)
+    assert POKEMON.objective(game).startswith("Head north out of Pallet Town")
+    kanto.ram[0xD747] = 1  # followed Oak into his lab
+    assert POKEMON.objective(game).startswith("Choose your first Pokémon")
+    assert "travel_to Oak's Lab" in POKEMON.options(game)  # the step's places are offered
+
+
+class Screens(LogBackend):
+    """Simulated battle screens: the battle menu, the move list (with TYPE/), a question."""
+
+    MENU = {"FIGHT": (14, 9), "PKMN": (14, 15), "ITEM": (16, 9), "RUN": (16, 15)}
+
+    def __init__(self, moves=((33, 35), (145, 30)), enemy_types=(5, 4), hp=40) -> None:
+        super().__init__()
+        self.page, self.at, self.used, self.hp, self.moves = "menu", "FIGHT", [], hp, list(moves)
+        self.ram = {0xD057: 1, 0xD019: 21, 0xD01A: 21, 0xCFEA: enemy_types[0], 0xCFEB: enemy_types[1],
+                    0xCFE5: 0x27, 0xCFF4: 0, 0xCFF5: 40, 0xD163: 1, 0xD18D: 0, 0xD18E: 30, 0xD16D: 20}
+        for i, (move, pp) in enumerate(self.moves):
+            self.ram[0xD01C + i], self.ram[0xD02D + i] = move, pp
+
+    def rom(self):
+        return ROM
+
+    def screen(self) -> dict[tuple[int, int], int]:
+        tiles = {}
+
+        def write(r, c, text):
+            for i, ch in enumerate(text):
+                tiles[(r, c + i)] = TEXT.get(ch, 0x7F)
+
+        if self.page == "menu":
+            for label, (r, c) in self.MENU.items():
+                if label == "PKMN":
+                    tiles[(r, c + 1)], tiles[(r, c + 2)] = 0xE1, 0xE2
+                else:
+                    write(r, c + 1, label)
+            r, c = self.MENU[self.at]
+            tiles[(r, c)] = 0xED
+        elif self.page == "moves":
+            write(8, 1, "TYPE/")
+            for i, (move, _) in enumerate(self.moves):
+                write(12 + i, 6, POKEMON.ram.MOVES[move])
+            tiles[(12 + self.at, 5)] = 0xED
+        elif self.page == "text":
+            write(14, 1, "Enemy fainted!")
+        return tiles
+
+    def memory(self, address):
+        if 0xC3A0 <= address < 0xC3A0 + 360:
+            r, c = divmod(address - 0xC3A0, 20)
+            return self.screen().get((r, c), 0x7F)
+        if address in (0xCFE6, 0xCFE7):
+            return self.hp >> 8 if address == 0xCFE6 else self.hp & 0xFF
+        return self.ram.get(address, 0)
+
+    def press(self, command):
+        super().press(command)
+        if self.page == "menu":
+            r, c = self.MENU[self.at]
+            moved = {"up": (r - 2, c), "down": (r + 2, c), "left": (r, c - 6), "right": (r, c + 6)}.get(command)
+            self.at = next((k for k, v in self.MENU.items() if v == moved), self.at) if moved else self.at
+            if command == "a" and self.at == "FIGHT":
+                self.page, self.at = "moves", 0
+            elif command == "a" and self.at == "RUN":
+                self.ram[0xD057] = 0
+        elif self.page == "moves":
+            if command in ("up", "down"):
+                self.at = max(0, min(len(self.moves) - 1, self.at + (1 if command == "down" else -1)))
+            elif command == "a":
+                move = self.moves[self.at][0]
+                self.used.append(move)
+                self.hp = max(0, self.hp - (20 if move == 145 else 5))
+                self.page, self.at = ("text", 0) if self.hp == 0 else ("menu", "FIGHT")
+        elif self.page == "text" and command == "a":
+            self.ram[0xD057] = 0
+
+
+def test_fight_uses_the_strongest_move_for_the_opponent():
+    """BUBBLE (water, 20) on a rock/ground Pokémon is 4x: stronger than TACKLE (normal, 35, halved)."""
+    battle = Screens()
+    assert POKEMON.battle.best_move(game_in(battle)) == 1
+    assert run_skill(SKILLS["fight"], game_in(battle)).startswith("the battle is over")
+    assert battle.used == [145, 145]
+
+
+def test_run_away_picks_run_in_the_battle_menu():
+    battle = Screens()
+    assert run_skill(SKILLS["run_away"], game_in(battle)) == "got away"
+    assert battle.pressed[-1] == "a" and battle.at == "RUN"
+
+
+def test_the_story_drives_the_ai_and_it_cant_call_it_done():
+    """No !goal: the AI works on the story step from the game's flags, picks from the game's list,
+    and `done` isn't offered (the game says when a step is done)."""
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05}))
+    client = FakeClient({"summary": "Done: nothing. Still to do: go north.", "steps": ["travel_to Route 1"]})
+    e.planner = Planner(e.cfg, client, e.skills)
+    kanto = Kanto(37, 4, 5)
+
+    async def chat():
+        while not client.calls or e.busy:
+            await asyncio.sleep(0.02)
+        return
+        yield
+
+    import twitchplayeragent.agent as agent
+    real_wait, agent.Game.wait = agent.Game.wait, lambda self, seconds: None
+    try:
+        asyncio.run(asyncio.wait_for(e.run(chat(), kanto), timeout=10))
+    finally:
+        agent.Game.wait = real_wait
+    sent = client.calls[0]
+    enum = sent["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"]
+    assert "travel_to Route 1" in enum and "done" not in enum and "fight" not in enum
+    assert "<goal>Head north out of Pallet Town" in sent["messages"][0]["content"]
+    assert kanto.map == 12  # it walked there

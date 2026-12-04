@@ -73,3 +73,4 @@ window_seconds = 5  # 20 s rounds suit Pokemon, not driving
 
 [ai]
 window_seconds = 3  # decide every 3 s: skills keep playing in between
+screenshots = true  # the AI sees the game through the Xbox app window

@@ -6,29 +6,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from conftest import gta_cfg, make_cfg, msg
+from conftest import FakeClient, gta_cfg, make_cfg, msg
 from twitchplayeragent.backends import LogBackend
 from twitchplayeragent.config import Config
 from twitchplayeragent.engine import Engine
 from twitchplayeragent.agent import Frame, load_skills
 from twitchplayeragent.llm import TOOL_NAME, Planner, format_chat, unavailable
 from twitchplayeragent.modes import Mode
-
-
-class FakeClient:
-    """Stands in for anthropic.AsyncAnthropic: records calls, returns canned answers."""
-
-    def __init__(self, *answers):
-        self.answers, self.calls = list(answers), []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
-
-    async def create(self, **kwargs):
-        self.calls.append(kwargs)
-        answer = self.answers.pop(0)
-        if isinstance(answer, Exception):
-            raise answer
-        block = SimpleNamespace(type="tool_use", name=TOOL_NAME, input=answer)
-        return SimpleNamespace(stop_reason="tool_use", content=[block])
 
 
 def ai_cfg(**ai):
@@ -52,7 +36,7 @@ def test_the_ai_only_knows_the_games_commands():
     with_skills = Planner(gta_cfg(), skills=skills)
     assert "drive_route" in with_skills.steps and "- drive_route: drive along the GPS route" in with_skills.system
     assert with_skills.system.index("Skills") < with_skills.system.index("Commands")  # small models favor what comes first
-    assert "use it instead of single presses" in with_skills.system
+    assert "Prefer one skill that does the whole job over single presses" in with_skills.system
 
 
 def test_the_goal_and_the_picture_reach_the_planner():

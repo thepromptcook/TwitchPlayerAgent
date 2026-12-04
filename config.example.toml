@@ -14,7 +14,7 @@ buttons = ["a", "b", "up", "down", "left", "right", "start"]
 # built-in Pokémon Red notes.
 # ai_notes = "Original Game Boy game. Each press is one tap; ..."
 # Controller games replace buttons with a [game.commands] table: see games/gta6.toml.
-skills = "games/pokemon_red.py"   # AI mode's skills and game state (Python): "" for none
+skills = "games/pokemon_red"      # AI mode's skills, game state and story (a Python file or folder): "" for none
 capture = ""            # a window title to capture for AI mode (Windows), e.g. "Xbox"; PyBoy needs none
 
 [anarchy]
@@ -43,7 +43,7 @@ effort = "low"          # claude: how hard it thinks; ollama: "medium" or "high"
 ollama_url = "http://localhost:11434"
 window_seconds = 10     # seconds between decisions
 max_presses = 9         # steps (commands or skills) per decision
-screenshots = true      # send a picture of the game with each decision (free with Ollama; billed with Claude)
+screenshots = false     # send a picture of the game with each decision (Pokémon reads its memory instead; GTA needs it)
 
 [backend]
 type = "pyboy"          # "pyboy" (built-in emulator), "keyboard" (external emulator) or "log";

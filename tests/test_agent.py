@@ -5,8 +5,7 @@ import struct
 import threading
 import zlib
 
-from conftest import make_cfg, msg
-from test_llm import FakeClient
+from conftest import FakeClient, make_cfg, msg
 from twitchplayeragent.agent import Frame, Game, Screen, Skill, Stop, WindowCapture, load_skills, run_skill
 from twitchplayeragent.backends import LogBackend
 from twitchplayeragent.engine import Engine
@@ -84,7 +83,7 @@ def route_frame(dx: int, dy: int) -> Frame:
 
 
 def test_gta_reads_the_route_and_steers_along_it():
-    skills, state = load_skills("games/gta6.py")
+    skills, gta = load_skills("games/gta6.py")
     assert {"drive_route", "run_route", "shoot_nearest", "pick_lock"} <= set(skills)
     route = skills["drive_route"].run.__globals__["route_angle"]
     assert 80 < route(route_frame(40, 0)) < 100  # to the right on the minimap: 90 degrees
@@ -92,36 +91,10 @@ def test_gta_reads_the_route_and_steers_along_it():
     assert route(Frame(1280, 720, bytes(1280 * 720 * 4))) is None  # no route drawn
     backend = LogBackend()
     game = Game(backend, Screen(lambda: route_frame(40, 0)), threading.Event(), 0.3)
-    assert "toward 9" in state(game)
+    assert "toward 9" in gta.state(game)
     assert run_skill(skills["drive_route"], game) == "time up"
     buttons, sticks = backend.held[0]
     assert sticks["left"][0] > 0.9 and 0 < buttons["RT"] < 1  # steer right, ease off the gas
-
-
-class FakeMemory(LogBackend):
-    def __init__(self, ram):
-        super().__init__()
-        self.ram = ram
-
-    def memory(self, address):
-        return self.ram.get(address, 0)
-
-    def press(self, command):
-        super().press(command)
-        if command == "a" and self.pressed.count("a") == 2:  # the second A gets away
-            self.ram[0xD057] = 0
-
-
-def test_pokemon_reads_memory_and_runs_from_battles():
-    skills, state = load_skills("games/pokemon_red.py")
-    ram = {0xD35E: 12, 0xD362: 5, 0xD361: 9, 0xD057: 1, 0xD163: 2, 0xD18C: 9, 0xD16D: 23, 0xD18E: 27, 0xD356: 0b11}
-    backend = FakeMemory(ram)
-    game = Game(backend, Screen(), threading.Event(), 15)
-    assert state(game) == ("In Route 1 at x 5, y 9 (x grows to the right, y downward). Exits: none. People and things here: none. In a "
-                           "wild battle. 2 Pokémon, the first level 9 with 23/27 HP. Badges: 2.")
-    game.wait, game.fps = lambda seconds: None, 1000  # no real waiting in a test
-    assert run_skill(skills["run_away"], game) == "got away"
-    assert backend.pressed == ["down", "right", "a", "a"]
 
 
 def test_goal_skills_and_interruption_in_the_engine():
@@ -157,50 +130,6 @@ def test_the_engine_runs_a_skill_step_and_keeps_how_it_went():
     assert e._status() == "Last skill: spin: spun." and e._status() == ""  # said once
 
 
-def test_the_planner_hears_when_its_steps_changed_nothing():
-    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
-    e.game_state = lambda game: "Map 38, x 3, y 6."  # walking into a wall: the state never changes
-    client = FakeClient(*[{"summary": "go right", "steps": ["right"]}] * 3)
-    e.planner = Planner(e.cfg, client, e.skills)
-
-    async def chat():
-        for text in ("go right", "right!", "right"):
-            yield msg("ash", text)
-            await asyncio.sleep(0.12)
-
-    asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
-    statuses = [call["messages"][0]["content"].split("<status>")[1] for call in client.calls]
-    assert "changed nothing" not in statuses[0] and "changed nothing" in statuses[1]
-
-
-class Room(LogBackend):
-    """A fake Pokémon room: the player turns on the first tap, then walks until x reaches 6."""
-
-    def __init__(self):
-        super().__init__()
-        self.ram, self.facing = {0xD35E: 38, 0xD362: 3, 0xD361: 6}, "up"
-
-    def memory(self, address):
-        return self.ram.get(address, 0)
-
-    def press(self, command):
-        super().press(command)
-        if command != self.facing:
-            self.facing = command  # a tap toward another way only turns
-        elif self.ram[0xD362] < 6:
-            self.ram[0xD362] += 1
-
-
-def test_pokemon_walks_one_tile_at_a_time():
-    """The owner's 9b wrote "walk up 5 squares" as walk_up five times."""
-    skills = load_skills("games/pokemon_red.py")[0]
-    game = Game(Room(), Screen(), threading.Event(), 10)
-    game.wait = lambda seconds: None
-    outcomes = [run_skill(skills["walk_right"], game) for _ in range(4)]
-    assert outcomes[0].startswith("now at x 4") and outcomes[2].startswith("now at x 6")
-    assert outcomes[3].startswith("blocked: something is in the way right of x 6")
-
-
 def test_with_a_goal_the_ai_decides_again_as_soon_as_its_steps_are_done():
     e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 10, "screenshots": False}))
     e.set_goal("walk out of the house")
@@ -222,79 +151,6 @@ def test_skills_on_the_real_pyboy_backend_end_cleanly():
 
     game = Game(PyBoyBackend(PyBoyConfig()), Screen(), threading.Event(), 1)
     assert run_skill(Skill("walk", "", lambda game: "walked 2 tiles"), game) == "walked 2 tiles"
-
-
-class RedsHouse(LogBackend):
-    """Red's house as Pokémon Red stores it: 2F and 1F are 4x4 blocks (8x8 steps), the stairs at
-    x 7, y 1 on both floors, the doormat at x 2-3, y 7 on 1F (from pret/pokered), furniture made up.
-    Like the game: a tap toward another way only turns the player, stairs warp when stepped on, the
-    doormat needs a push down off the map's edge."""
-
-    WALLS = {38: {(0, 1), (1, 1), (2, 1), (3, 5), (4, 5), (0, 6), (0, 7), (6, 6), (6, 7)},
-             37: {(0, 1), (1, 1), (3, 1), (3, 4), (4, 4), (3, 5), (4, 5), (5, 4)}}  # 5, 4: Mom
-    EXITS = {38: [(7, 1, 37)], 37: [(2, 7, 0xFF), (3, 7, 0xFF), (7, 1, 38)]}
-
-    def __init__(self, map_id, x, y):
-        super().__init__()
-        self.map, self.x, self.y, self.facing = map_id, x, y, "down"
-
-    def memory(self, address):
-        exits = self.EXITS.get(self.map, [])
-        fields = {0xD35E: self.map, 0xD362: self.x, 0xD361: self.y, 0xD365: 0, 0xD368: 4, 0xD369: 4,
-                  0xD3AE: len(exits)}
-        if 0xD3AF <= address < 0xD3AF + 4 * len(exits):
-            n, field = divmod(address - 0xD3AF, 4)
-            x, y, to = exits[n]
-            return (y, x, 1, to)[field]
-        return fields.get(address, 0)
-
-    def press(self, command):
-        super().press(command)
-        if self.map == 0 or command not in ("up", "down", "left", "right"):
-            return
-        if command != self.facing:
-            self.facing = command
-            return
-        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[command]
-        x, y = self.x + dx, self.y + dy
-        if not (0 <= x < 8 and 0 <= y < 8):
-            if (self.x, self.y, 0xFF) in self.EXITS[self.map]:
-                self.map, self.x, self.y = 0, 5, 6  # out the door into Pallet Town
-            return
-        if (x, y) not in self.WALLS[self.map]:
-            self.x, self.y = x, y
-            stairs = [to for ex, ey, to in self.EXITS[self.map] if (ex, ey) == (x, y) and to != 0xFF]
-            if stairs:
-                self.map = stairs[0]  # arrive on the other floor's stairs
-
-
-def test_pokemon_leaves_the_house_from_anywhere_inside():
-    skills, state = load_skills("games/pokemon_red.py")
-    house = RedsHouse(37, 6, 6)
-    assert state(Game(house, Screen(), threading.Event(), 5)) == (
-        "In Red's house 1F at x 6, y 6 (x grows to the right, y downward). Exits: x 2, y 7 (4 left and "
-        "1 down) to outside, Pallet Town; x 3, y 7 (3 left and 1 down) to outside, Pallet Town; x 7, y 1 "
-        "(1 right and 5 up) to Red's house 2F. People and things here: none. You're inside: leave_building gets you outside from anywhere "
-        "in here. Not in a battle. No Pokémon yet. Badges: 0.")
-    for floor in (38, 37):
-        for x in range(8):
-            for y in range(8):
-                if (x, y) in RedsHouse.WALLS[floor]:
-                    continue
-                house = RedsHouse(floor, x, y)
-                game = Game(house, Screen(), threading.Event(), 90)
-                game.wait = lambda seconds: None
-                assert run_skill(skills["leave_building"], game) == "outside, in Pallet Town", (floor, x, y)
-
-
-def test_walking_stops_on_the_doormat():
-    """The owner's 9b walked along the bottom row across the doormat into the corner."""
-    skills = load_skills("games/pokemon_red.py")[0]
-    game = Game(RedsHouse(37, 0, 7), Screen(), threading.Event(), 10)
-    game.wait = lambda seconds: None
-    assert run_skill(skills["walk_right"], game) == "now at x 1, y 7"
-    assert run_skill(skills["walk_right"], game) == (
-        "now at x 2, y 7 (on the way out: leave_building goes through it)")
 
 
 def test_a_goal_runs_to_done_with_what_was_done_counted():
@@ -338,7 +194,7 @@ def test_a_goal_runs_to_done_with_what_was_done_counted():
 
 def test_done_and_no_steps_with_a_goal():
     e = Engine(make_cfg(ai={"enabled": True}))
-    assert "done" in e.planner.steps and "the goal is cleared" in e.planner.system
+    assert "done" in e.planner.schema["properties"]["steps"]["items"]["enum"] and "answer just done" in e.planner.system
     e.set_goal("press a then stop")
     e.apply_ai("one last press", ["a", "done"])
     assert e.goal and list(e.queue) == ["a", "done"]  # cleared when done is reached, after the a
@@ -351,98 +207,6 @@ def test_done_and_no_steps_with_a_goal():
     assert not e.queue
 
 
-class OaksLab(LogBackend):
-    """Professor Oak's lab as Pokémon Red stores it (5x6 blocks: 10x12 steps, the doormat at x 4-5,
-    y 11, people and things from pret/pokered's OaksLab objects; the shelves are made up): sprite
-    state at C100/C200 (positions + 4), the story's hidden ones in the missable list and flags."""
-
-    SPRITES = [(0x02, 4, 3), (0x3D, 6, 3), (0x3D, 7, 3), (0x3D, 8, 3), (0x03, 5, 2), (0x41, 2, 1),
-               (0x41, 3, 1), (0x03, 5, 10), (0x0D, 1, 9), (0x20, 2, 10), (0x20, 8, 10)]
-    HIDDEN = {8: 0x2B}  # the Oak who walks in with you, not here now
-    WALLS = {(0, 6), (1, 6), (2, 6), (3, 6), (6, 6), (7, 6), (8, 6), (9, 6)} | {(x, 0) for x in range(10)}
-
-    def __init__(self, x=5, y=11):
-        super().__init__()
-        self.map, self.x, self.y, self.facing = 40, x, y, "up"
-
-    def memory(self, address):
-        if self.map != 40:
-            return {0xD35E: self.map, 0xD362: 5, 0xD361: 12}.get(address, 0)
-        fields = {0xD35E: 40, 0xD362: self.x, 0xD361: self.y, 0xD365: 0, 0xD368: 6, 0xD369: 5, 0xD3AE: 2,
-                  0xD4E1: len(self.SPRITES), 0xD5A6 + 0x2B // 8: 1 << 0x2B % 8}
-        if 0xD3AF <= address < 0xD3AF + 8:
-            n, field = divmod(address - 0xD3AF, 4)
-            return ((11, 4, 1, 0xFF), (11, 5, 1, 0xFF))[n][field]
-        if 0xD5CE <= address < 0xD5CE + 2 * len(self.HIDDEN) + 1:
-            pairs = [b for sprite, flag in self.HIDDEN.items() for b in (sprite, flag)] + [0xFF]
-            return pairs[address - 0xD5CE]
-        n, field = divmod(address - 0xC100, 16)
-        if 1 <= n <= len(self.SPRITES) and field == 0:
-            return self.SPRITES[n - 1][0]
-        n, field = divmod(address - 0xC200, 16)
-        if 1 <= n <= len(self.SPRITES) and field in (4, 5):
-            return self.SPRITES[n - 1][2 if field == 4 else 1] + 4
-        return fields.get(address, 0)
-
-    def press(self, command):
-        super().press(command)
-        if self.map != 40 or command not in ("up", "down", "left", "right"):
-            return
-        if command != self.facing:
-            self.facing = command
-            return
-        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[command]
-        x, y = self.x + dx, self.y + dy
-        if y == 12 and self.x in (4, 5):
-            self.map = 0  # out the door into Pallet Town
-        shown = {(sx, sy) for n, (_, sx, sy) in enumerate(self.SPRITES, 1) if n not in self.HIDDEN}
-        if 0 <= x < 10 and 0 <= y < 12 and (x, y) not in self.WALLS | shown:
-            self.x, self.y = x, y
-
-
-def test_pokemon_knows_who_is_here_and_goes_to_them():
-    """The owner's 9b walked up 4 tiles in Oak's lab and stopped 5 short: Oak was off the top of
-    the screen. The status now names who's where, and go_to walks there by itself."""
-    skills, state = load_skills("games/pokemon_red.py")
-    lab = OaksLab()
-    game = Game(lab, Screen(), threading.Event(), 60)
-    game.wait = lambda seconds: None
-    told = state(game)
-    assert "People and things here: a scientist at x 2, y 10 (3 left and 1 up); " in told
-    assert "Professor Oak at x 5, y 2 (9 up)" in told and told.count("Professor Oak at") == 1  # one's hidden
-    aims = skills["go_to"].targets(game)
-    assert {"Professor Oak", "Blue (your rival)", "a Poké Ball at x 7, y 3", "the way out to Pallet Town"} <= set(aims)
-    assert run_skill(skills["go_to"], game, "Professor Oak") == (
-        "next to Professor Oak and facing them: A talks to them or picks it up")
-    assert (lab.x, lab.y, lab.facing) == (5, 3, "up")
-    assert run_skill(skills["go_to"], game, "a Poké Ball at x 7, y 3").startswith("next to a Poké Ball at x 7, y 3")
-    assert (lab.x, lab.y, lab.facing) == (7, 4, "up")
-    assert run_skill(skills["go_to"], game, "the way out to Pallet Town") == "went through to Pallet Town"
-
-
-def test_the_ai_picks_a_target_and_the_engine_aims_the_skill(monkeypatch):
-    monkeypatch.setattr(Game, "wait", lambda self, seconds: None)  # no real walking time
-    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
-    client = FakeClient({"summary": "Done: nothing. Still to do: go to Oak.", "steps": ["go_to Professor Oak"]},
-                        {"summary": "Done: next to Oak. Still to do: nothing.", "steps": ["done"]})
-    e.planner = Planner(e.cfg, client, e.skills)
-    assert "go_to" not in e.planner.steps and "- go_to <target>: walk next to" in e.planner.system
-    e.set_goal("walk up to Professor Oak")
-    lab = OaksLab()
-
-    async def chat():
-        while e.goal:
-            await asyncio.sleep(0.02)
-        return
-        yield
-
-    asyncio.run(asyncio.wait_for(e.run(chat(), lab), timeout=10))
-    sent = client.calls[0]
-    assert "go_to Professor Oak" in sent["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"]
-    assert "Steps with a target right now: go_to Blue (your rival); go_to a Poké Ball at x 6, y 3; " in sent["messages"][0]["content"]
-    assert (lab.x, lab.y) == (5, 3) and "go_to Professor Oak once: next to Professor Oak" in client.calls[1]["messages"][0]["content"]
-
-
 def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
     """Oak wasn't in the owner's lab yet: the 9b chose go_to a Pokédex nine times over."""
     e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
@@ -450,7 +214,7 @@ def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
     client = FakeClient(*[{"summary": "walk up to Oak", "steps": ["nudge"]}] * 5)
     e.planner = Planner(e.cfg, client, e.skills)
     e.set_goal("walk up to professor oak")
-    assert "isn't in the status), answer just done too" in e.planner.system
+    assert "or it can't be done here, answer just done" in e.planner.system
 
     async def chat():
         while e.goal:
@@ -460,12 +224,3 @@ def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     assert len(client.calls) == 3 and not e.queue
-
-
-def test_pokemon_walks_all_the_way_in_one_step():
-    """'go all the way left' took the owner's 9b a decision per tile."""
-    skills = load_skills("games/pokemon_red.py")[0]
-    game = Game(Room(), Screen(), threading.Event(), 10)
-    game.wait = lambda seconds: None
-    assert run_skill(skills["walk_right_all_the_way"], game) == (
-        "walked 3 tiles, then blocked: something is in the way right of x 6, y 6")

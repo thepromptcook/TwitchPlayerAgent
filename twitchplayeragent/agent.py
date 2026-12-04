@@ -13,13 +13,19 @@ rate, until it returns, its time is up, or the planner picks something else:
             game.hold(buttons={"RT": 1.0}, sticks={"left": (0.3, 0.0)})
             game.tick()                               # next frame; raises Stop when it must end
 
-A skills file may also define state(game) -> str: text the planner gets with each decision (e.g.
-Pokémon's map and HP from the emulator's memory). See references/ai.md in the core skill.
+A skill written run(game, target) aims at something: its steps read "go_to Professor Oak". A skills
+file (or package: a folder with __init__.py, e.g. games/pokemon_red/) may also define, each optional:
+- state(game) -> str: what the planner reads about the game with each decision;
+- options(game) -> list[str]: the steps that make sense now (default: every command and skill);
+- objective(game) -> str: what to do next when the streamer set no !goal (e.g. the story);
+- look(game) -> str: more detail for the streamer's !look (e.g. a map of the walls).
+See references/ai.md in the core skill.
 """
 
 from __future__ import annotations
 
 import importlib.util
+import inspect
 import logging
 import struct
 import sys
@@ -175,6 +181,11 @@ class Game:
         """A byte of the game's memory (PyBoy only)."""
         return self.backend.memory(address)
 
+    @property
+    def rom(self) -> bytes:
+        """The cartridge (PyBoy only): data the game keeps there, like map headers and layouts."""
+        return self.backend.rom()
+
     def wait(self, seconds: float) -> None:
         end = time.monotonic() + seconds
         while True:
@@ -202,40 +213,45 @@ class Skill:
     description: str
     run: Callable[..., str | None]
     seconds: float = 20.0
-    targets: Callable[[Game], list[str]] | None = None  # what it can aim at right now, if it takes a target
+
+    @property
+    def takes_target(self) -> bool:
+        return len(inspect.signature(self.run).parameters) > 1
 
 
-def skill(description: str, seconds: float = 20.0, targets: Callable[[Game], list[str]] | None = None):
+def skill(description: str, seconds: float = 20.0):
     """Marks a function in a skills file as a skill the planner may pick, with what it does (the
-    planner reads this) and how long it may run at most. With `targets`, a function of the game
-    that lists what it can aim at now, it's run(game, target) and the planner's steps name one
-    ("go_to Professor Oak")."""
+    planner reads this) and how long it may run at most."""
 
     def mark(run):
-        run.skill = Skill(run.__name__, description, run, seconds, targets)
+        run.skill = Skill(run.__name__, description, run, seconds)
         return run
 
     return mark
 
 
-def load_skills(path: str) -> tuple[dict[str, Skill], Callable[[Game], str] | None]:
-    """The skills in a skills file, and its state(game) function if it has one."""
+def load_skills(path: str):
+    """The skills in a skills file or package, and the module itself (for its optional hooks)."""
     if not path:
         return {}, None
-    file = Path(path)
+    where = Path(path)
+    file = where / "__init__.py" if where.is_dir() else where
     if not file.is_file():
-        raise SystemExit(f"Skills file not found: {path} (set [game].skills, or \"\" for none)")
-    spec = importlib.util.spec_from_file_location(f"skills_{file.stem}", file)
+        raise SystemExit(f"Skills not found: {path} (set [game].skills, or \"\" for none)")
+    name = f"skills_{where.stem}"
+    spec = importlib.util.spec_from_file_location(
+        name, file, submodule_search_locations=[str(where)] if where.is_dir() else None)
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # a package's relative imports look it up there
     spec.loader.exec_module(module)
     found = [getattr(v, "skill", None) for v in vars(module).values()]
-    return {s.name: s for s in found if isinstance(s, Skill)}, getattr(module, "state", None)
+    return {s.name: s for s in found if isinstance(s, Skill)}, module
 
 
 def run_skill(chosen: Skill, game: Game, target: str = "") -> str:
     """Runs a skill to its end and says how it ended. Always lets go of the controller after."""
     try:
-        return (chosen.run(game, target) if chosen.targets else chosen.run(game)) or "done"
+        return (chosen.run(game, target) if chosen.takes_target else chosen.run(game)) or "done"
     except Stop as stop:
         return str(stop)
     except Exception as exc:  # a broken skill mustn't stop the stream

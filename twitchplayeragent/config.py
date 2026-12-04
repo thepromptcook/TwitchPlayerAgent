@@ -23,19 +23,13 @@ class GameConfig:
     name: str = "Pokemon Red"
     buttons: list[str] = field(default_factory=lambda: ["a", "b", "up", "down", "left", "right", "start"])
     ai_notes: str = (
-        "Original Game Boy game. Each press is one tap: a tap of a direction only turns the player "
-        "if they face another way, otherwise moves one tile, so to walk, use the walk skills (each "
-        "walks one tile, turning first; \"walk up 5\" is walk_up five times, \"all the way left\" is "
-        "walk_left_all_the_way). When the goal or chat names someone or something to reach, "
-        "or a door or stairs, use go_to with that target from the status: it finds the way and faces "
-        "them, then A talks to them. A direction alone is never a go_to. A moves on through text and confirms "
-        "menu choices, B cancels or goes back, and start opens the menu. To get out of a building "
-        "(a house, a lab, a Pokémon Center), use leave_building, which finds the way out by itself "
-        "from anywhere inside. Chat may say things like \"walk into the tall grass\", \"use "
-        "thunderbolt\" or \"run away\"."
+        "Pokémon Red on a Game Boy. The skills walk, talk and fight by themselves from what the game's "
+        "memory says, so use them: travel_to a place, go_to someone and talk, fight, heal, train. "
+        "Single presses are for menus: a confirms, b goes back, start opens the menu. Chat may say "
+        "things like \"go to the gym\", \"use thunderbolt\" or \"run away\"."
     )
     commands: dict[str, dict] = field(default_factory=dict)
-    skills: str = "games/pokemon_red.py"
+    skills: str = "games/pokemon_red"
     capture: str = ""
 
 
@@ -67,7 +61,7 @@ class AIConfig:
     ollama_url: str = "http://localhost:11434"
     window_seconds: float = 10.0
     max_presses: int = 9
-    screenshots: bool = True
+    screenshots: bool = False
 
 
 @dataclass

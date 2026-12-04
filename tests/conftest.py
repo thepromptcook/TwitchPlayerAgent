@@ -1,7 +1,10 @@
-"""Shared test helpers: `from conftest import drain, gta_cfg, make_cfg, msg`."""
+"""Shared test helpers: `from conftest import FakeClient, drain, gta_cfg, make_cfg, msg`."""
+
+from types import SimpleNamespace
 
 from twitchplayeragent.chat import ChatMessage
 from twitchplayeragent.config import Config, load_config
+from twitchplayeragent.llm import TOOL_NAME
 
 
 def msg(user: str, text: str, mod: bool = False) -> ChatMessage:
@@ -25,3 +28,19 @@ def gta_cfg() -> Config:
 def drain(engine) -> list[str]:
     """Every press the engine has queued, in order."""
     return list(iter(engine.next_press, None))
+
+
+class FakeClient:
+    """Stands in for anthropic.AsyncAnthropic: records calls, returns canned answers."""
+
+    def __init__(self, *answers):
+        self.answers, self.calls = list(answers), []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+
+    async def create(self, **kwargs):
+        self.calls.append(kwargs)
+        answer = self.answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        block = SimpleNamespace(type="tool_use", name=TOOL_NAME, input=answer)
+        return SimpleNamespace(stop_reason="tool_use", content=[block])

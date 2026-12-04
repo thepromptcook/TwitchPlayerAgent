@@ -74,26 +74,29 @@ backend the game area stays transparent, so put a Window Capture of your emulato
 port 8080 is taken, set `[overlay].port`.
 
 ## AI mode (optional)
-`!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Every few seconds it
-reads chat, commands like `up` or plain English like "go heal at the Pokémon Center", and picks
-the next steps. Give it a goal with `!goal beat the first gym` (you and your mods; `!goal` clears
-it) and it plays on its own toward it, taking chat as suggestions, until it says the goal is
-reached. Steps are commands, or the
-game's **skills**: routines that play on their own for a while, at full speed, like following the
-GPS route in GTA or running from a battle in Pokémon. It knows the game's state (Pokémon's map,
-position and HP, read from the emulator; GTA's route on the minimap), sees the screen (`[ai] screenshots`,
-on by default), and the overlay shows what it's doing. Choose it with
-`provider`:
+`!mode ai` (or `[ai].enabled = true` to start in it) hands control to an AI. Each turn it reads the
+game's state and chat, commands like `up` or plain English like "go heal at the Pokémon Center",
+and picks the next steps: commands, or the game's **skills**, routines that play on their own like
+walking to a town or fighting a battle. The overlay shows what it's doing.
 
-- **`"claude"`** (the best decisions): `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`
-  (`set ANTHROPIC_API_KEY=sk-ant-...` on Windows, `export` on Mac/Linux). API usage is billed
-  separately from a claude.ai subscription; the default model, `claude-haiku-5-5`, is the cheapest.
-  Screenshots cost more: GTA sends one every 3 s while the AI plays.
+In Pokémon it plays the story by itself: it reads the game's memory and cartridge (where it is,
+the walls, who's around, the text on screen, the battle, the story's progress), gets a short list
+of steps that fit the moment, and its skills walk, talk and fight. Give it something else with
+`!goal beat the first gym` (you and your mods; `!goal` alone goes back to the story).
+
 - **`"ollama"`** (free, on your own GPU): install [Ollama](https://ollama.com), then
-  `ollama pull qwen3.5:27b` (17 GB, for a 24 GB card). On an 8 GB card such as a laptop RTX 4070,
-  pull `qwen3.5:9b` and set `model = "qwen3.5:9b"`. Every size reads screenshots.
+  `ollama pull qwen3.5:9b` and set `provider = "ollama"`, `model = "qwen3.5:9b"` (an 8 GB card
+  such as a laptop RTX 4070; `qwen3.5:27b` on a 24 GB card). Keep `effort = "low"`: thinking takes
+  about a minute a decision on a laptop.
+- **`"claude"`**: `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`; billed separately from
+  a claude.ai subscription.
 
-Skills are Python in `games/` (`games/pokemon_red.py`, `games/gta6.py`), one file per game.
+When it does something odd: type `!look` in the terminal to log exactly what it sees (Pokémon
+draws a map of the walls around the player), and send `logs/last-run.log`: it has every decision,
+what the AI read and what it answered. `!save name` keeps the game as it is in
+`saves/name.state`, to test from the same spot again (set `[backend.pyboy] state_file` to it).
+
+Skills are Python in `games/` (`games/pokemon_red/`, `games/gta6.py`).
 
 ## GTA 6 on Xbox
 GTA 6 is console-only, so the bot becomes a virtual Xbox controller and **Xbox Remote Play** in the

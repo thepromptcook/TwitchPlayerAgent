@@ -38,7 +38,7 @@ Streamer commands (first word, any case) are never game input and need `ChatMess
 - `!mode anarchy|democracy|ai` (`force_mode`): `ai` first checks `unavailable(cfg,
   check_server=False)`, so chat never waits on the network, and stays put with a logged reason;
   any switch clears the AI's unread chat.
-- `!goal <text>` (`set_goal`): what AI mode works toward, ≤ 300 characters; `!goal` alone clears, and so does the AI's step `done` when the queue reaches it.
+- `!goal <text>` (`set_goal`): what AI mode works toward, ≤ 300 characters; `!goal` alone clears, and so does the AI's step `done` when the queue reaches it. Without one, the AI works on the game's own objective (Pokémon: the story). `!look` logs what the AI sees; `!save <name>` keeps a save state.
 - `!ticker <text>` (`set_ticker`): spaces normalized, ≤ 500 characters, saved to `ticker_file`,
   which beats `[overlay].ticker` at the next start even when empty; `!ticker` alone clears.
 

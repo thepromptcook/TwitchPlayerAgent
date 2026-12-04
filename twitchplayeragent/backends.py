@@ -36,6 +36,14 @@ class Backend:
         """One byte of the game's memory (skills and the planner read state with it)."""
         raise NotImplementedError(f"{type(self).__name__} can't read the game's memory")
 
+    def rom(self) -> bytes:
+        """The cartridge, for data a game keeps there (Pokémon's map headers and layouts)."""
+        raise NotImplementedError(f"{type(self).__name__} has no cartridge")
+
+    def save_state(self, name: str) -> None:
+        """!save <name>: keep the game as it is now, to start from it again later."""
+        log.info("%s can't save the game", type(self).__name__)
+
 
 class LogBackend(Backend):
     """--dry-run: only records presses and holds."""
@@ -160,13 +168,23 @@ class PyBoyBackend(Backend):
         self.hold_frames = max(1, hold_frames)  # not `hold`: that's Backend.hold()
         self.total = self.hold_frames + max(0, release_frames)
         self._jobs: queue.Queue[tuple[str, threading.Event]] = queue.Queue()
+        self._saves: queue.Queue[str] = queue.Queue()  # !save names, written between frames
         self._running = threading.Event()
         self._pyboy = None
+        self._rom: bytes | None = None
 
     def memory(self, address: int) -> int:
         if self._pyboy is None:
             raise NotImplementedError("the emulator isn't running")
         return self._pyboy.memory[address]
+
+    def rom(self) -> bytes:
+        if self._rom is None:
+            self._rom = Path(self.cfg.rom).read_bytes()
+        return self._rom
+
+    def save_state(self, name: str) -> None:
+        self._saves.put(name)
 
     def press(self, command: str) -> None:
         if not self._running.wait(timeout=30):
@@ -176,8 +194,8 @@ class PyBoyBackend(Backend):
         self._jobs.put((command, done))
         done.wait(timeout=10)
 
-    def _save(self, pyboy) -> None:
-        path = Path(self.cfg.state_file)
+    def _save(self, pyboy, path: Path | None = None) -> None:
+        path = path or Path(self.cfg.state_file)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(path.suffix + ".tmp")
         with open(tmp, "wb") as fh:
@@ -241,6 +259,9 @@ class PyBoyBackend(Backend):
                     if frame >= self.total:
                         job[1].set()
                         job = None
+                while not self._saves.empty():  # !save: start from here later with [backend.pyboy] state_file
+                    name = "".join(c for c in self._saves.get_nowait() if c.isalnum() or c in "-_") or "saved"
+                    self._save(pyboy, saves / f"{name}.state")
                 if ticks % 60 == 0:  # once a second
                     faulthandler.dump_traceback_later(10, file=hang_report)
                     if autosave > 0 and time.monotonic() >= next_save:

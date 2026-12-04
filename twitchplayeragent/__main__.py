@@ -10,6 +10,7 @@ import queue
 import signal
 import sys
 import threading
+from pathlib import Path
 
 from .agent import Screen, WindowCapture
 from .backends import make_backend
@@ -22,16 +23,35 @@ from .overlay import Overlay
 log = logging.getLogger("twitchplayeragent")
 
 
+LOG_FILE = Path("logs/last-run.log")
+
+
 def setup_logging(verbose: bool) -> logging.handlers.QueueListener:
-    """Log calls only queue the line and a thread prints it, so a stalled terminal can't freeze
-    the game loop."""
+    """The terminal gets INFO (DEBUG with -v); logs/last-run.log gets everything, including what
+    the AI read and answered each time, so one file shows what happened (the run before is kept as
+    previous-run.log). Log calls only queue the line and a thread writes it, so a stalled terminal
+    can't freeze the game loop."""
+    form = logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s")
     console = logging.StreamHandler()
-    console.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s: %(message)s"))
+    console.setLevel(logging.DEBUG if verbose else logging.INFO)
+    console.setFormatter(form)
+    handlers: list[logging.Handler] = [console]
+    try:
+        LOG_FILE.parent.mkdir(exist_ok=True)
+        if LOG_FILE.exists():
+            LOG_FILE.replace(LOG_FILE.with_name("previous-run.log"))
+        file = logging.FileHandler(LOG_FILE, encoding="utf-8")
+        file.setFormatter(form)
+        handlers.append(file)
+    except OSError as exc:
+        print(f"Can't write {LOG_FILE}: {exc}", file=sys.stderr)
     lines: queue.SimpleQueue = queue.SimpleQueue()
     queued = logging.handlers.QueueHandler(lines)
     queued.setFormatter(logging.Formatter("%(message)s"))  # basicConfig's default doubled every prefix
-    logging.basicConfig(level=logging.DEBUG if verbose else logging.INFO, handlers=[queued])
-    listener = logging.handlers.QueueListener(lines, console)
+    logging.basicConfig(level=logging.DEBUG, handlers=[queued])
+    for noisy in ("httpx", "httpcore", "anthropic"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    listener = logging.handlers.QueueListener(lines, *handlers, respect_handler_level=True)
     listener.start()
     return listener
 

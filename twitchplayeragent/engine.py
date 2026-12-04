@@ -11,6 +11,8 @@ import logging
 import threading
 import time
 from collections import deque
+from dataclasses import dataclass
+from dataclasses import field as dc_field
 from pathlib import Path
 from typing import AsyncIterable
 
@@ -26,6 +28,15 @@ from .overlay import Overlay
 log = logging.getLogger(__name__)
 
 
+@dataclass
+class View:
+    """What the AI gets before a decision, read from the game by the skills file's hooks."""
+    frame: Frame | None = None
+    state: str = ""
+    options: list[str] = dc_field(default_factory=list)  # the steps that make sense now; [] = all
+    objective: str = ""  # what to do next when no !goal is set (Pokémon: the story)
+
+
 class Engine:
     def __init__(self, cfg: Config, overlay: Overlay | None = None, screen: Screen | None = None) -> None:
         self.cfg, self.overlay, self.screen = cfg, overlay, screen or Screen()
@@ -34,23 +45,28 @@ class Engine:
         self.tally = DemocracyTally()
         self.round_ends_at: float | None = None
         self.queue: deque[str] = deque(maxlen=cfg.anarchy.max_queue)
-        self.skills, self.game_state = load_skills(cfg.game.skills)
+        self.skills, self.hooks = load_skills(cfg.game.skills)
         clash = set(self.skills) & cfg.allowed_commands
         if clash:
             raise SystemExit(f"Skills named like commands: {sorted(clash)}. Rename them in {cfg.game.skills}.")
         self.planner = Planner(cfg, skills=self.skills)
         self.ai_on = cfg.ai.enabled  # !mode switches it too
-        self.ai_summary = self.goal = ""
+        self.ai_summary = self.goal = ""  # goal: the streamer's !goal
+        self.working_on = ""  # the goal or objective the AI worked on last
         self.running: str | None = None  # the skill playing now
         self.outcome = ""  # how the last skill ended, for the planner's next decision
-        self.progress: list[tuple[str, str]] = []  # (step, how it ended) taken for the goal so far
-        self._last_state, self._acted = "", False  # to tell the planner when its steps changed nothing
+        self.progress: list[tuple[str, str]] = []  # (step, how it ended) taken for what it works on
+        self.stuck = ""  # said once in the next decision when a step keeps ending the same way
         self._stop_skill = threading.Event()
+        self.backend: Backend | None = None
         self.recent: deque[str] = deque(maxlen=cfg.overlay.max_lines)  # the overlay's input lines
         saved = Path(cfg.overlay.ticker_file)  # the last !ticker beats the config default
         self.ticker = saved.read_text(encoding="utf-8").strip() if saved.is_file() else cfg.overlay.ticker
         self.pressing = self.thinking = False
         self._wake = asyncio.Event()  # tells the press worker there's something to press
+
+    def hook(self, name: str):
+        return getattr(self.hooks, name, None)
 
     @property
     def mode(self) -> Mode:
@@ -59,7 +75,8 @@ class Engine:
     def handle(self, msg: ChatMessage, now: float) -> None:
         """One chat message."""
         word, _, rest = msg.text.strip().partition(" ")
-        streamer = {"!ticker": self.set_ticker, "!mode": self.force_mode, "!goal": self.set_goal}.get(word.lower())
+        streamer = {"!ticker": self.set_ticker, "!mode": self.force_mode, "!goal": self.set_goal,
+                    "!look": self.look, "!save": self.save}.get(word.lower())
         if streamer is not None:  # streamer commands, never game input
             if msg.mod:
                 streamer(rest, msg.display)
@@ -144,17 +161,40 @@ class Engine:
             log.warning("Couldn't save the ticker to %s: %s", path, exc)
 
     def set_goal(self, text: str, by: str = "") -> None:
-        """!goal: what AI mode works toward, chat then only suggests ("" clears it)."""
-        self.goal, self.progress = " ".join(text.split())[:300], []
+        """!goal: what AI mode works toward, chat then only suggests ("" clears it, and the AI goes
+        back to the game's own objective, if the skills file has one)."""
+        self.goal = " ".join(text.split())[:300]
         log.info("Goal %s%s", f"set by {by}: " if by else "set: ", self.goal or "(cleared)")
+
+    def look(self, _: str = "", by: str = "") -> None:
+        """!look: log what the AI would read now, and the skills file's extra detail (Pokémon: a map
+        of the walls around the player), to check what it sees without asking it anything."""
+        if self.backend is None:
+            log.info("!look: the game isn't running yet")
+            return
+        view = self.view(self.backend)
+        game = Game(self.backend, self.screen, threading.Event(), seconds=5)
+        extra = ""
+        if self.hook("look"):
+            try:
+                extra = self.hook("look")(game)
+            except Exception as exc:
+                extra = f"(look failed: {exc!r})"
+        log.info("!look\nGoal: %s\nState: %s\nOptions: %s\n%s", self.goal or view.objective or "(none)",
+                 view.state or "(none)", "; ".join(view.options) or "(all)", extra)
+
+    def save(self, name: str, by: str = "") -> None:
+        """!save <name>: keep the game as it is now in saves/<name>.state, to test from it again."""
+        if self.backend is not None:
+            self.backend.save_state(name.strip() or "saved")
 
     def apply_ai(self, summary: str, steps: list[str]) -> None:
         """An AI decision: its steps replace those still waiting, and one that starts with the
         skill already running lets it carry on. No steps lets everything carry on; `done` clears the
-        goal when it's reached in the queue, and so does no steps with a goal and nothing left to run."""
+        !goal when it's reached in the queue, and so does no steps with a !goal and nothing left."""
         if not steps and self.goal and not (self.running or self.queue):  # nothing left to do for it
             steps = [DONE]
-        self.ai_summary, self._acted = summary, bool(steps)
+        self.ai_summary = summary
         if not steps:
             return
         if steps[0] == self.running:
@@ -195,6 +235,7 @@ class Engine:
 
     async def run(self, chat: AsyncIterable[ChatMessage], backend: Backend) -> None:
         """Read chat, run the clocks, press, and ask the AI while it's on, until chat ends."""
+        self.backend = backend
         jobs = [self._read_chat(chat), self._clock(), self._press_worker(backend), self._ai_loop(backend)]
         tasks = [asyncio.create_task(j) for j in jobs]
         try:
@@ -221,39 +262,48 @@ class Engine:
                 self.overlay.update(self.overlay_state(now))
             await asyncio.sleep(0.25)
 
+    @property
+    def working(self) -> bool:
+        """A !goal or the game's objective to work on: the AI then plays on its own, deciding again
+        as soon as its steps are done, and chat only suggests."""
+        return bool(self.goal or self.hook("objective"))
+
     async def _ai_loop(self, backend: Backend) -> None:
         loop = asyncio.get_running_loop()
         deadline = last = loop.time()
         while True:  # a fixed cadence: a slow call shortens the next wait instead of drifting
             deadline = max(deadline + self.cfg.ai.window_seconds, loop.time())
-            while loop.time() < deadline:  # with a goal, decide again as soon as the steps are done
-                if self.ai_on and self.goal and not (self.queue or self.pressing) and loop.time() - last > 0.5:
-                    deadline = loop.time()
+            while loop.time() < deadline:
+                if self.ai_on and self.working and not (self.queue or self.pressing) and loop.time() - last > 0.5:
                     break
                 await asyncio.sleep(0.05)
             last = loop.time()
-            busy = self.goal and (self.queue or self.pressing) and not self.planner.buffer
-            if self.ai_on and (self.planner.buffer or self.goal) and not busy:  # with a goal it plays on its own
-                # (and lets its steps finish: a new plan mid-way dropped the owner's walk_left)
+            waiting = (self.queue or self.pressing) and not self.planner.buffer  # let a plan run to its end
+            if self.ai_on and (self.planner.buffer or self.working) and not waiting:
                 self.thinking = True
-                status = self._status()
-                frame, state, targeted = await asyncio.to_thread(self._look, backend)
-                unchanged = state and state == self._last_state and self._acted
-                self._last_state = state
-                if unchanged:  # small models don't notice on their own
-                    state += " This is the same as before your last steps: they changed nothing (a wall? a text box?). Try something else."
-                aims = f"Steps with a target right now: {'; '.join(targeted)}." if targeted else ""
-                decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status, aims])),
-                                                     self._progress(), targeted)
-                self.thinking = False
-                if decision is not None and self.ai_on:  # a !mode switch may land mid-call
-                    self.apply_ai(*decision)
+                try:
+                    await self._decide(backend)
+                finally:
+                    self.thinking = False
+
+    async def _decide(self, backend: Backend) -> None:
+        view = await asyncio.to_thread(self.view, backend)
+        goal = self.goal or view.objective
+        if goal != self.working_on:  # a new goal, or the story moved on: count afresh
+            self.working_on, self.progress = goal, []
+        notes = [view.state, self._status()]
+        if view.options:
+            notes.append(f"Steps you can take now: {'; '.join(view.options)}.")
+        decision = await self.planner.decide(goal, view.frame, " ".join(filter(None, notes)), self._progress(),
+                                             view.options, can_finish=bool(self.goal))
+        if decision is not None and self.ai_on:  # a !mode switch may land mid-call
+            self.apply_ai(*decision)
 
     def _status(self) -> str:
         """For the planner: the skill running (or how the last one ended) and the steps still waiting."""
         notes = [f"Running {self.running}." if self.running else f"Last skill: {self.outcome}." if self.outcome else "",
-                 f"Steps still waiting: {counted(list(self.queue))}." if self.queue else ""]
-        self.outcome = ""  # said once
+                 f"Steps still waiting: {counted(list(self.queue))}." if self.queue else "", self.stuck]
+        self.outcome = self.stuck = ""  # said once
         return " ".join(filter(None, notes))
 
     def _progress(self) -> str:
@@ -269,16 +319,22 @@ class Engine:
         told = [f"{s} {'once' if n == 1 else f'{n} times'}" + (f": {e}" if e else "") for s, n, e in runs[-12:]]
         return ("earlier steps; then " if len(runs) > 12 else "") + "; then ".join(told)
 
-    def _look(self, backend: Backend) -> tuple[Frame | None, str, list[str]]:
-        """The picture for the planner (with [ai].screenshots), the game's own state text, and the
-        steps of skills with a target that make sense now ("go_to Professor Oak")."""
-        state, targeted, game = "", [], Game(backend, self.screen, threading.Event(), seconds=5)
-        try:
-            state = self.game_state(game) if self.game_state is not None else ""
-            targeted = [f"{s.name} {t}" for s in self.skills.values() if s.targets for t in s.targets(game)]
-        except Exception as exc:  # e.g. no emulator memory in a dry run
-            log.debug("No game state: %s", exc)
-        return (self.screen.get() if self.cfg.ai.screenshots else None), state, targeted
+    def view(self, backend: Backend) -> View:
+        """The picture (with [ai].screenshots) and what the skills file's hooks read from the game."""
+        game, view = Game(backend, self.screen, threading.Event(), seconds=5), View()
+        view.frame = self.screen.get() if self.cfg.ai.screenshots else None
+        for name in ("state", "objective", "options"):
+            if self.hook(name) is None:
+                continue
+            try:
+                value = self.hook(name)(game)
+                setattr(view, name, list(value) if name == "options" else value)
+            except NotImplementedError:  # no emulator memory (a dry run)
+                pass
+            except Exception:  # a bug in the skills file: the rest of the view still counts
+                log.warning("The skills file's %s() failed (traceback in logs/last-run.log)", name)
+                log.debug("%s() failed", name, exc_info=True)
+        return view
 
     async def _press_worker(self, backend: Backend) -> None:
         while True:
@@ -306,11 +362,16 @@ class Engine:
                 spec = command_spec(self.cfg.game.commands, step)  # a controller command: say what it does
                 log.info("INPUT %s%s", step, f": {describe_command(spec)}" if spec else "")
                 await in_daemon_thread(backend.press, step)
-            if self.goal and self.ai_on:
+            if self.ai_on and self.working:
                 self.progress.append((step, ended))
                 del self.progress[:-500]
                 if ended and self.progress[-3:] == [(step, ended)] * 3:  # the 9b chose a Pokédex 9 times over
-                    log.warning("Goal dropped: %s ended the same way 3 times in a row (%s)", step, ended)
-                    self.goal, self.progress = "", []
                     self.queue.clear()
+                    if self.goal:
+                        log.warning("Goal dropped: %s ended the same way 3 times in a row (%s)", step, ended)
+                        self.goal, self.progress = "", []
+                    else:
+                        log.warning("Stuck: %s ended the same way 3 times in a row (%s)", step, ended)
+                        self.stuck = f"{step} ended the same way 3 times in a row: try something else."
+                        self.progress = []
             self.pressing = False
