@@ -43,18 +43,31 @@ The sources don't say, so these are this project's choices (keep them configurab
   `wram.asm`: map `D35E`, y `D361`, x `D362`, last map `D365`, map height/width in blocks
   `D368`/`D369` (a block is 2x2 steps), warps `D3AE` + 4 bytes each from `D3AF` (y, x, warp,
   map; map `FF` = outside), battle `D057`, party `D163`, lead HP `D16C`, level `D18C`, max HP
-  `D18D`, badges `D356`). `state`: the map's name (towns 0-10, routes 12-36, Pallet's buildings
-  37-40), position, every exit with plain directions ("4 left and 1 down") and where it leads, inside
-  a building "leave_building gets you outside from anywhere in here", battle, HP, badges.
+  `D18D`, badges `D356`, sprites: count `D4E1`, picture ID at `C100` + 16n, y/x at `C204`/`C205`
+  + 16n minus 4 (sprite 0 is the player; `C1x2` is $ff off screen, so it isn't used), the story's
+  hidden ones in the missable list `D5CE` (sprite, flag pairs to $FF) and flags `D5A6` (bit set =
+  hidden, LSB first); `PEOPLE` names the picture IDs $00-$48 in sprite_constants.asm order: $02
+  Blue, $03 Oak, $33 Mom, $3D Poké Ball). `state`: the map's name (towns 0-10, routes 12-36,
+  Pallet's buildings 37-40), position, every exit with plain directions ("4 left and 1 down") and
+  where it leads, the ten nearest people and things with directions ("Professor Oak at x 5, y 2 (9
+  up)"), inside a building "leave_building gets you outside from anywhere in here", battle, HP,
+  badges. The owner's 9b stopped 5 tiles short of Oak: he was off the top of the screen (it shows
+  4 steps above the player), so the picture alone can't say where people are.
 - Skills read memory instead of the screen (closed loops): `walk_*` walk one tile (two taps at most:
   the first may only turn the player) and say where that left them; the owner's 9b wrote "walk up
   5" as walk_up five times, so one tile each is what small models expect;
   `leave_building` takes the nearest way outside (else the stairs), walks there with a
   breadth-first path that learns walls and people by bumping, then goes through (stairs on
   stepping in; a doormat at the map's edge needs a push toward the edge; an exit the player stands
-  on needs stepping off and back on), floor by floor. `run_away` picks RUN until `D057` is 0.
+  on needs stepping off and back on), floor by floor. `go_to <target>` (targets from `places`:
+  people and things by name, with "at x, y" when there are several, and "the way to <map>" / "the
+  way out to <town>", the nearest of each) walks to the side of the target nearest by path
+  (`steps_away`, so not round the back of a table), avoiding people and other exits, and taps
+  toward it to face it; an exit it walks onto and through; people who walk off are aimed at again
+  (three tries). `run_away` picks RUN until `D057` is 0.
 - `test_pokemon_leaves_the_house_from_anywhere_inside` simulates Red's house (2F and 1F, the
-  real exits, made-up furniture) and leaves from every tile; the real game hasn't checked it yet.
+  real exits, made-up furniture) and leaves from every tile; `OaksLab` in `tests/test_agent.py`
+  simulates the lab's people, things and a hidden Oak for `go_to`. Neither replaces a real run.
 - The owner's first local tests (qwen3.5:9b, goal "walk out of the house"): single taps only
   turned the player, it misread the doormat as a top-left door and took the stairs up. Hence the
   walk skills, `leave_building`, the exits in `state`, and `ai_notes` naming them.

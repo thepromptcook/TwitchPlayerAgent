@@ -117,7 +117,7 @@ def test_pokemon_reads_memory_and_runs_from_battles():
     ram = {0xD35E: 12, 0xD362: 5, 0xD361: 9, 0xD057: 1, 0xD163: 2, 0xD18C: 9, 0xD16D: 23, 0xD18E: 27, 0xD356: 0b11}
     backend = FakeMemory(ram)
     game = Game(backend, Screen(), threading.Event(), 15)
-    assert state(game) == ("In Route 1 at x 5, y 9 (x grows to the right, y downward). Exits: none. In a "
+    assert state(game) == ("In Route 1 at x 5, y 9 (x grows to the right, y downward). Exits: none. People and things here: none. In a "
                            "wild battle. 2 Pokémon, the first level 9 with 23/27 HP. Badges: 2.")
     game.wait, game.fps = lambda seconds: None, 1000  # no real waiting in a test
     assert run_skill(skills["run_away"], game) == "got away"
@@ -274,7 +274,7 @@ def test_pokemon_leaves_the_house_from_anywhere_inside():
     assert state(Game(house, Screen(), threading.Event(), 5)) == (
         "In Red's house 1F at x 6, y 6 (x grows to the right, y downward). Exits: x 2, y 7 (4 left and "
         "1 down) to outside, Pallet Town; x 3, y 7 (3 left and 1 down) to outside, Pallet Town; x 7, y 1 "
-        "(1 right and 5 up) to Red's house 2F. You're inside: leave_building gets you outside from anywhere "
+        "(1 right and 5 up) to Red's house 2F. People and things here: none. You're inside: leave_building gets you outside from anywhere "
         "in here. Not in a battle. No Pokémon yet. Badges: 0.")
     for floor in (38, 37):
         for x in range(8):
@@ -349,3 +349,95 @@ def test_done_and_no_steps_with_a_goal():
     e.running = "walk_down"
     e.apply_ai("let it walk", [])  # a skill still running: carry on
     assert not e.queue
+
+
+class OaksLab(LogBackend):
+    """Professor Oak's lab as Pokémon Red stores it (5x6 blocks: 10x12 steps, the doormat at x 4-5,
+    y 11, people and things from pret/pokered's OaksLab objects; the shelves are made up): sprite
+    state at C100/C200 (positions + 4), the story's hidden ones in the missable list and flags."""
+
+    SPRITES = [(0x02, 4, 3), (0x3D, 6, 3), (0x3D, 7, 3), (0x3D, 8, 3), (0x03, 5, 2), (0x41, 2, 1),
+               (0x41, 3, 1), (0x03, 5, 10), (0x0D, 1, 9), (0x20, 2, 10), (0x20, 8, 10)]
+    HIDDEN = {8: 0x2B}  # the Oak who walks in with you, not here now
+    WALLS = {(0, 6), (1, 6), (2, 6), (3, 6), (6, 6), (7, 6), (8, 6), (9, 6)} | {(x, 0) for x in range(10)}
+
+    def __init__(self, x=5, y=11):
+        super().__init__()
+        self.map, self.x, self.y, self.facing = 40, x, y, "up"
+
+    def memory(self, address):
+        if self.map != 40:
+            return {0xD35E: self.map, 0xD362: 5, 0xD361: 12}.get(address, 0)
+        fields = {0xD35E: 40, 0xD362: self.x, 0xD361: self.y, 0xD365: 0, 0xD368: 6, 0xD369: 5, 0xD3AE: 2,
+                  0xD4E1: len(self.SPRITES), 0xD5A6 + 0x2B // 8: 1 << 0x2B % 8}
+        if 0xD3AF <= address < 0xD3AF + 8:
+            n, field = divmod(address - 0xD3AF, 4)
+            return ((11, 4, 1, 0xFF), (11, 5, 1, 0xFF))[n][field]
+        if 0xD5CE <= address < 0xD5CE + 2 * len(self.HIDDEN) + 1:
+            pairs = [b for sprite, flag in self.HIDDEN.items() for b in (sprite, flag)] + [0xFF]
+            return pairs[address - 0xD5CE]
+        n, field = divmod(address - 0xC100, 16)
+        if 1 <= n <= len(self.SPRITES) and field == 0:
+            return self.SPRITES[n - 1][0]
+        n, field = divmod(address - 0xC200, 16)
+        if 1 <= n <= len(self.SPRITES) and field in (4, 5):
+            return self.SPRITES[n - 1][2 if field == 4 else 1] + 4
+        return fields.get(address, 0)
+
+    def press(self, command):
+        super().press(command)
+        if self.map != 40 or command not in ("up", "down", "left", "right"):
+            return
+        if command != self.facing:
+            self.facing = command
+            return
+        dx, dy = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}[command]
+        x, y = self.x + dx, self.y + dy
+        if y == 12 and self.x in (4, 5):
+            self.map = 0  # out the door into Pallet Town
+        shown = {(sx, sy) for n, (_, sx, sy) in enumerate(self.SPRITES, 1) if n not in self.HIDDEN}
+        if 0 <= x < 10 and 0 <= y < 12 and (x, y) not in self.WALLS | shown:
+            self.x, self.y = x, y
+
+
+def test_pokemon_knows_who_is_here_and_goes_to_them():
+    """The owner's 9b walked up 4 tiles in Oak's lab and stopped 5 short: Oak was off the top of
+    the screen. The status now names who's where, and go_to walks there by itself."""
+    skills, state = load_skills("games/pokemon_red.py")
+    lab = OaksLab()
+    game = Game(lab, Screen(), threading.Event(), 60)
+    game.wait = lambda seconds: None
+    told = state(game)
+    assert "People and things here: a scientist at x 2, y 10 (3 left and 1 up); " in told
+    assert "Professor Oak at x 5, y 2 (9 up)" in told and told.count("Professor Oak at") == 1  # one's hidden
+    aims = skills["go_to"].targets(game)
+    assert {"Professor Oak", "Blue (your rival)", "a Poké Ball at x 7, y 3", "the way out to Pallet Town"} <= set(aims)
+    assert run_skill(skills["go_to"], game, "Professor Oak") == (
+        "next to Professor Oak and facing them: A talks to them or picks it up")
+    assert (lab.x, lab.y, lab.facing) == (5, 3, "up")
+    assert run_skill(skills["go_to"], game, "a Poké Ball at x 7, y 3").startswith("next to a Poké Ball at x 7, y 3")
+    assert (lab.x, lab.y, lab.facing) == (7, 4, "up")
+    assert run_skill(skills["go_to"], game, "the way out to Pallet Town") == "went through to Pallet Town"
+
+
+def test_the_ai_picks_a_target_and_the_engine_aims_the_skill(monkeypatch):
+    monkeypatch.setattr(Game, "wait", lambda self, seconds: None)  # no real walking time
+    e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05, "screenshots": False}))
+    client = FakeClient({"summary": "Done: nothing. Still to do: go to Oak.", "steps": ["go_to Professor Oak"]},
+                        {"summary": "Done: next to Oak. Still to do: nothing.", "steps": ["done"]})
+    e.planner = Planner(e.cfg, client, e.skills)
+    assert "go_to" not in e.planner.steps and "- go_to <target>: walk next to" in e.planner.system
+    e.set_goal("walk up to Professor Oak")
+    lab = OaksLab()
+
+    async def chat():
+        while e.goal:
+            await asyncio.sleep(0.02)
+        return
+        yield
+
+    asyncio.run(asyncio.wait_for(e.run(chat(), lab), timeout=10))
+    sent = client.calls[0]
+    assert "go_to Professor Oak" in sent["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"]
+    assert "Steps with a target right now: go_to Blue (your rival); go_to a Poké Ball at x 6, y 3; " in sent["messages"][0]["content"]
+    assert (lab.x, lab.y) == (5, 3) and "go_to Professor Oak once: next to Professor Oak" in client.calls[1]["messages"][0]["content"]

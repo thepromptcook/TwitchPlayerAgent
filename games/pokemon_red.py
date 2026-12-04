@@ -10,6 +10,8 @@ MAP, Y, X, LAST_MAP, MAP_HEIGHT, MAP_WIDTH = 0xD35E, 0xD361, 0xD362, 0xD365, 0xD
 NUMBER_OF_WARPS, WARPS = 0xD3AE, 0xD3AF  # then 4 bytes a warp: y, x, destination warp, destination map
 IN_BATTLE, PARTY_COUNT, BADGES = 0xD057, 0xD163, 0xD356
 LEAD_HP, LEAD_LEVEL, LEAD_MAX_HP = 0xD16C, 0xD18C, 0xD18D  # the first Pokémon in the party
+SPRITES, MORE_SPRITE_DATA, NUMBER_OF_SPRITES = 0xC100, 0xC200, 0xD4E1  # 16 bytes a sprite; 0 is the player
+MISSABLE_LIST, MISSABLE_FLAGS = 0xD5CE, 0xD5A6  # (sprite, flag) pairs to $FF; a set flag hides that sprite
 OUTSIDE = 0xFF  # a warp to "the last map": out of a building
 LAST_OUTDOOR_MAP = 36  # towns are maps 0-10, routes 12-36; buildings and caves come after
 BATTLE = {0: "not in a battle", 1: "in a wild battle", 2: "in a trainer battle"}
@@ -18,6 +20,18 @@ NAMES = ["Pallet Town", "Viridian City", "Pewter City", "Cerulean City", "Lavend
          "Celadon City", "Fuchsia City", "Cinnabar Island", "Indigo Plateau", "Saffron City", "", *[
              f"Route {n}" for n in range(1, 26)], "Red's house 1F", "Red's house 2F", "Blue's house",
          "Professor Oak's lab"]
+PEOPLE = [  # by sprite picture ID, pret/pokered constants/sprite_constants.asm order ($00-$48)
+    "", "Red", "Blue (your rival)", "Professor Oak", "a youngster", "a Pokémon", "a trainer (woman)",
+    "a trainer (man)", "a little girl", "a bird", "a middle-aged man", "a gambler", "a nerd", "a girl",
+    "a hiker", "a beauty", "a gentleman", "Daisy", "a biker", "a sailor", "a cook", "the bike shop clerk",
+    "Mr. Fuji", "Giovanni", "a Team Rocket member", "a channeler", "a waiter", "a Silph worker",
+    "a middle-aged woman", "a girl", "Lance", "a scientist", "a scientist", "a rocker", "a swimmer",
+    "a Safari Zone worker", "the gym guide", "an old man", "a clerk", "the fishing guru", "an old woman",
+    "the nurse", "the link receptionist", "the Silph president", "a Silph worker", "the warden",
+    "the captain", "a fisher", "Koga", "a guard", "a guard", "Mom", "a balding man", "a little boy",
+    "a kid with a Game Boy", "a kid with a Game Boy", "a Clefairy", "Agatha", "Bruno", "Lorelei", "a Seel",
+    "a Poké Ball", "a fossil", "a boulder", "a paper", "a Pokédex", "a clipboard", "a Snorlax",
+    "an old amber", "an old amber", "a sleeping man", "a sleeping man", "a sleeping man"]
 
 
 def map_name(map_id: int) -> str:
@@ -34,6 +48,39 @@ def warps(game) -> list[tuple[int, int, int]]:
             for i in range(min(game.memory(NUMBER_OF_WARPS), 32))]
 
 
+def people(game) -> list[tuple[str, int, int]]:
+    """Who and what stands on this map, on screen or not: (name, x, y). The story's hidden ones
+    (Oak before he walks in, a Poké Ball already taken) are left out."""
+    m, hidden = game.memory, set()
+    for i in range(16):
+        sprite, flag = m(MISSABLE_LIST + 2 * i), m(MISSABLE_LIST + 2 * i + 1)
+        if sprite == 0xFF:
+            break
+        if m(MISSABLE_FLAGS + flag // 8) >> (flag % 8) & 1:
+            hidden.add(sprite)
+    found = []
+    for n in range(1, min(m(NUMBER_OF_SPRITES), 15) + 1):
+        picture = m(SPRITES + 16 * n)
+        if picture and n not in hidden:
+            name = PEOPLE[picture] if picture < len(PEOPLE) else "someone"
+            found.append((name, m(MORE_SPRITE_DATA + 16 * n + 5) - 4, m(MORE_SPRITE_DATA + 16 * n + 4) - 4))
+    return found
+
+
+def places(game) -> dict[str, tuple[str, int, int]]:
+    """What go_to can aim at: people and things by name (with where, when there are several of
+    them), and the ways to other maps, the nearest of each: name -> (kind, x, y)."""
+    found, spots = people(game), {}
+    names = [name for name, _, _ in found]
+    for name, x, y in found:
+        spots[name if names.count(name) == 1 else f"{name} at x {x}, y {y}"] = ("person", x, y)
+    (px, py), last = position(game), game.memory(LAST_MAP)
+    for x, y, to in sorted(warps(game), key=lambda w: abs(w[0] - px) + abs(w[1] - py)):
+        spots.setdefault(f"the way out to {map_name(last)}" if to == OUTSIDE else f"the way to {map_name(to)}",
+                         ("exit", x, y))
+    return spots
+
+
 def relative(dx: int, dy: int) -> str:
     """ "4 left and 1 down": directions a small model doesn't have to work out from coordinates."""
     ways = []
@@ -45,15 +92,20 @@ def relative(dx: int, dy: int) -> str:
 
 
 def state(game) -> str:
-    """Where the player is, the ways out of this map, and how the team is doing, for the planner."""
+    """Where the player is, the ways out of this map, who and what is here, and how the team is
+    doing, for the planner. The 9b couldn't tell where Oak was from the picture (he was off the
+    top of the screen) and stopped short: positions from memory, with plain directions."""
     m, (x, y), here = game.memory, position(game), game.memory(MAP)
     exits = "; ".join(f"x {wx}, y {wy} ({relative(wx - x, wy - y)}) to "
                       f"{'outside, ' + map_name(m(LAST_MAP)) if to == OUTSIDE else map_name(to)}"
                       for wx, wy, to in warps(game))
+    near = sorted(people(game), key=lambda p: abs(p[1] - x) + abs(p[2] - y))[:10]
+    here_too = "; ".join(f"{name} at x {px}, y {py} ({relative(px - x, py - y)})" for name, px, py in near)
     inside = " You're inside: leave_building gets you outside from anywhere in here." if here > LAST_OUTDOOR_MAP and exits else ""
     hp, max_hp = m(LEAD_HP) << 8 | m(LEAD_HP + 1), m(LEAD_MAX_HP) << 8 | m(LEAD_MAX_HP + 1)
     team = f"{m(PARTY_COUNT)} Pokémon, the first level {m(LEAD_LEVEL)} with {hp}/{max_hp} HP" if m(PARTY_COUNT) else "No Pokémon yet"
     return (f"In {map_name(here)} at x {x}, y {y} (x grows to the right, y downward). Exits: {exits or 'none'}."
+            f" People and things here: {here_too or 'none'}."
             f"{inside} {BATTLE.get(m(IN_BATTLE), 'in a battle').capitalize()}. {team}. "
             f"Badges: {bin(m(BADGES)).count('1')}.")
 
@@ -90,7 +142,21 @@ def first_move(start, target, width, height, walls, avoid) -> str | None:
     return came_from[cell][1]
 
 
-def go_to(game, target: tuple[int, int], avoid: set) -> bool:
+def steps_away(game, start: tuple[int, int], blocked: set) -> dict[tuple[int, int], int]:
+    """How many steps every tile is from start, going around blocked ones (walls aren't known yet)."""
+    width, height = 2 * game.memory(MAP_WIDTH), 2 * game.memory(MAP_HEIGHT)
+    away, queue = {start: 0}, deque([start])
+    while queue:
+        cell = queue.popleft()
+        for dx, dy in DIRECTIONS.values():
+            nxt = (cell[0] + dx, cell[1] + dy)
+            if 0 <= nxt[0] < width and 0 <= nxt[1] < height and nxt not in away and nxt not in blocked:
+                away[nxt] = away[cell] + 1
+                queue.append(nxt)
+    return away
+
+
+def walk_to(game, target: tuple[int, int], avoid: set) -> bool:
     """Walks to target on this map, learning walls, furniture and people by bumping into them (the
     room's layout isn't read). True when there, or when a step took the player to another map."""
     start_map, walls = game.memory(MAP), set()
@@ -141,7 +207,7 @@ def leave_building(game):
         x, y = position(game)
         out = [w for w in exits if w[2] == OUTSIDE] or exits  # no door out on this floor: the stairs
         target = min(out, key=lambda w: abs(w[0] - x) + abs(w[1] - y))[:2]
-        if not go_to(game, target, {w[:2] for w in exits}):
+        if not walk_to(game, target, {w[:2] for w in exits}):
             return f"couldn't find a way to the exit at x {target[0]}, y {target[1]} in {map_name(here)}"
         if game.memory(MAP) == here:
             through(game, target, here)
@@ -149,6 +215,44 @@ def leave_building(game):
             return f"reached the exit at x {target[0]}, y {target[1]}, but it didn't lead anywhere"
     here = game.memory(MAP)
     return f"outside, in {map_name(here)}" if here <= LAST_OUTDOOR_MAP else f"still inside, in {map_name(here)}"
+
+
+@skill("walk next to someone or something and face them (then A talks to them or picks it up), or "
+       "walk through a door, stairs or exit; it finds the way around walls and people by itself",
+       seconds=60, targets=lambda game: list(places(game)))
+def go_to(game, target):
+    """The owner's 9b stopped 5 tiles short of Oak: it couldn't see him, nor count tiles to him."""
+    game.press("b", "b")  # close a text box or the menu first
+    for _ in range(3):  # people walk around: aim again if they moved away
+        spots = places(game)
+        if target not in spots:  # "a girl at x 1, y 9" walked on: the nearest one of that name
+            same = [t for t in spots if t.split(" at x ")[0] == target.split(" at x ")[0]]
+            if not same:
+                return f"{target} isn't here"
+            x, y = position(game)
+            target = min(same, key=lambda t: abs(spots[t][1] - x) + abs(spots[t][2] - y))
+        kind, tx, ty = spots[target]
+        here, exits = game.memory(MAP), {w[:2] for w in warps(game)}
+        if kind == "exit":
+            if not walk_to(game, (tx, ty), exits - {(tx, ty)}):
+                return f"couldn't find a way to {target}"
+            if game.memory(MAP) == here:
+                through(game, (tx, ty), here)
+            return (f"went through to {map_name(game.memory(MAP))}" if game.memory(MAP) != here
+                    else f"reached {target}, but it didn't lead anywhere")
+        taken = exits | {(px, py) for _, px, py in people(game)}
+        away = steps_away(game, position(game), taken)  # the near side, not round the back of a table
+        sides = sorted((s for s in ((tx + dx, ty + dy) for dx, dy in DIRECTIONS.values()) if s in away), key=away.get)
+        if not any(walk_to(game, side, taken) for side in sides):
+            return f"couldn't find a way next to {target}"
+        if game.memory(MAP) != here:
+            return f"went through to {map_name(game.memory(MAP))} on the way"
+        (x, y), (tx, ty) = position(game), places(game).get(target, (kind, tx, ty))[1:]
+        if abs(tx - x) + abs(ty - y) == 1:
+            game.press(next(d for d, (dx, dy) in DIRECTIONS.items() if (x + dx, y + dy) == (tx, ty)))
+            game.wait(0.3)
+            return f"next to {target} and facing them: A talks to them or picks it up"
+    return f"couldn't stay next to {target}: they keep walking away"
 
 
 @skill("run from a wild battle: picks RUN and presses A through the text until the battle is over", seconds=15)

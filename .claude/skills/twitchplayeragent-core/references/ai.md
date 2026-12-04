@@ -42,7 +42,10 @@ a step). A failed call is logged and the game left as it is.
 - Goals, the owner's tests with qwen3.5:9b: `walk down 10 squares` walked on into the wall (no way
   to finish: `done`); `walk up 5 then left 1` dropped walk_left (a plan 3 s in replaced the rest:
   no new plan while steps wait) and walked 12 (walk_up walked until blocked: now one tile);
-  `walk down 8 then left 1` planned 8 down, then lost count and walked 9 (`<done_so_far>`).
+  `walk down 8 then left 1` planned 8 down, then lost count and walked 9 (`<done_so_far>`); `go
+  inside the building and walk up to Professor Oak` stopped 5 short, Oak off the top of the screen
+  (people from RAM in `state`, `go_to`). The pattern: what the 9b gets wrong is what it has to see
+  or count; give it facts from the game and skills that do the how, and it picks well.
 - `claude`: `AsyncAnthropic().beta.messages.create(model, max_tokens=4000, system, tools=[strict
   tool], tool_choice={"type": "auto"}, output_config={"effort"}, betas=["server-side-fallback-
   2026-07-01"], fallbacks="default")`, the picture as an image block before the text. Current
@@ -59,7 +62,13 @@ a step). A failed call is logged and the game left as it is.
 ## Skills (`agent.py`, files in `games/`)
 - A skills file (`[game].skills`, Python, loaded by path with `load_skills`) holds functions marked
   `@skill("what it does, for the planner", seconds=20)` and may define `state(game) -> str`.
-  Pokémon: `state` from RAM (map, position, exits), `walk_*`, `leave_building`, `run_away`; GTA: minimap route reading + `drive_route`,
+  `@skill(..., targets=fn)`: `fn(game)` lists what it can aim at now and the skill is
+  `run(game, target)`; `Engine._look` turns them into steps ("go_to Professor Oak"), the status
+  ends "Steps with a target right now: …" ("; " between them: targets may hold commas), the
+  planner's schema for that call allows them (`decide(…, targeted)`, the bare name is never a
+  step), and the press worker splits the step at its first space.
+  Pokémon: `state` from RAM (map, position, exits, people), `walk_*`, `go_to <target>`,
+  `leave_building`, `run_away`; GTA: minimap route reading + `drive_route`,
   `run_route`, `shoot_nearest`, `pick_lock`. Skill names must not clash with commands.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`, any order), `press(*commands)` in
   chat words, `hold(buttons={"RT": 0.8}, sticks={"left": (x, y)})` (exactly these, gamepad and log),

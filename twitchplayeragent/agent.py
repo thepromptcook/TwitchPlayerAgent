@@ -200,16 +200,19 @@ class Game:
 class Skill:
     name: str
     description: str
-    run: Callable[[Game], str | None]
+    run: Callable[..., str | None]
     seconds: float = 20.0
+    targets: Callable[[Game], list[str]] | None = None  # what it can aim at right now, if it takes a target
 
 
-def skill(description: str, seconds: float = 20.0):
+def skill(description: str, seconds: float = 20.0, targets: Callable[[Game], list[str]] | None = None):
     """Marks a function in a skills file as a skill the planner may pick, with what it does (the
-    planner reads this) and how long it may run at most."""
+    planner reads this) and how long it may run at most. With `targets`, a function of the game
+    that lists what it can aim at now, it's run(game, target) and the planner's steps name one
+    ("go_to Professor Oak")."""
 
     def mark(run):
-        run.skill = Skill(run.__name__, description, run, seconds)
+        run.skill = Skill(run.__name__, description, run, seconds, targets)
         return run
 
     return mark
@@ -229,10 +232,10 @@ def load_skills(path: str) -> tuple[dict[str, Skill], Callable[[Game], str] | No
     return {s.name: s for s in found if isinstance(s, Skill)}, getattr(module, "state", None)
 
 
-def run_skill(chosen: Skill, game: Game) -> str:
+def run_skill(chosen: Skill, game: Game, target: str = "") -> str:
     """Runs a skill to its end and says how it ended. Always lets go of the controller after."""
     try:
-        return chosen.run(game) or "done"
+        return (chosen.run(game, target) if chosen.targets else chosen.run(game)) or "done"
     except Stop as stop:
         return str(stop)
     except Exception as exc:  # a broken skill mustn't stop the stream

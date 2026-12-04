@@ -237,13 +237,14 @@ class Engine:
                 # (and lets its steps finish: a new plan mid-way dropped the owner's walk_left)
                 self.thinking = True
                 status = self._status()
-                frame, state = await asyncio.to_thread(self._look, backend)
+                frame, state, targeted = await asyncio.to_thread(self._look, backend)
                 unchanged = state and state == self._last_state and self._acted
                 self._last_state = state
                 if unchanged:  # small models don't notice on their own
                     state += " This is the same as before your last steps: they changed nothing (a wall? a text box?). Try something else."
-                decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status])),
-                                                     self._progress())
+                aims = f"Steps with a target right now: {'; '.join(targeted)}." if targeted else ""
+                decision = await self.planner.decide(self.goal, frame, " ".join(filter(None, [state, status, aims])),
+                                                     self._progress(), targeted)
                 self.thinking = False
                 if decision is not None and self.ai_on:  # a !mode switch may land mid-call
                     self.apply_ai(*decision)
@@ -268,15 +269,16 @@ class Engine:
         told = [f"{s} {'once' if n == 1 else f'{n} times'}" + (f": {e}" if e else "") for s, n, e in runs[-12:]]
         return ("earlier steps; then " if len(runs) > 12 else "") + "; then ".join(told)
 
-    def _look(self, backend: Backend) -> tuple[Frame | None, str]:
-        """The picture for the planner (with [ai].screenshots) and the game's own state text."""
-        state = ""
-        if self.game_state is not None:
-            try:
-                state = self.game_state(Game(backend, self.screen, threading.Event(), seconds=5))
-            except Exception as exc:  # e.g. no emulator memory in a dry run
-                log.debug("No game state: %s", exc)
-        return (self.screen.get() if self.cfg.ai.screenshots else None), state
+    def _look(self, backend: Backend) -> tuple[Frame | None, str, list[str]]:
+        """The picture for the planner (with [ai].screenshots), the game's own state text, and the
+        steps of skills with a target that make sense now ("go_to Professor Oak")."""
+        state, targeted, game = "", [], Game(backend, self.screen, threading.Event(), seconds=5)
+        try:
+            state = self.game_state(game) if self.game_state is not None else ""
+            targeted = [f"{s.name} {t}" for s in self.skills.values() if s.targets for t in s.targets(game)]
+        except Exception as exc:  # e.g. no emulator memory in a dry run
+            log.debug("No game state: %s", exc)
+        return (self.screen.get() if self.cfg.ai.screenshots else None), state, targeted
 
     async def _press_worker(self, backend: Backend) -> None:
         while True:
@@ -290,12 +292,13 @@ class Engine:
                 self.goal, self.progress = "", []
                 continue
             self.pressing, ended = True, ""
-            if step in self.skills:  # plays on its own until it ends or the planner moves on
+            name, _, target = step.partition(" ")  # a skill with a target: "go_to Professor Oak"
+            if name in self.skills:  # plays on its own until it ends or the planner moves on
                 self.running = step
                 self._stop_skill.clear()
                 log.info("SKILL %s", step)
-                game = Game(backend, self.screen, self._stop_skill, self.skills[step].seconds)
-                ended = await asyncio.to_thread(run_skill, self.skills[step], game)
+                game = Game(backend, self.screen, self._stop_skill, self.skills[name].seconds)
+                ended = await asyncio.to_thread(run_skill, self.skills[name], game, target)
                 self.outcome = f"{step}: {ended}"
                 log.info("SKILL %s", self.outcome)
                 self.running = None

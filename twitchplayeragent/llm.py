@@ -54,7 +54,9 @@ def build_system(cfg: Config, skills: dict[str, Skill] | None = None) -> str:
         vocab = f"Commands (a step presses one): {', '.join(sorted(cfg.allowed_commands))}."
     if skills:  # first: small models favor what comes first
         vocab = ("Skills (a step runs one: it plays on its own, reliably, until it ends; then <status> "
-                 "says how it went):\n" + "\n".join(f"- {s.name}: {s.description}" for s in skills.values())
+                 "says how it went):\n" + "\n".join(
+                     f"- {s.name} <target>: {s.description} (the targets right now are in <status>)" if s.targets
+                     else f"- {s.name}: {s.description}" for s in skills.values())
                  + "\n\n" + vocab)
     if a.provider == "claude":
         how, last = f"by calling `{TOOL_NAME}`", f"Always answer with a `{TOOL_NAME}` call and nothing else."
@@ -155,7 +157,7 @@ class Planner:
 
     def __init__(self, cfg: Config, client=None, skills: dict[str, Skill] | None = None) -> None:
         self.cfg, self.client = cfg, client  # the Claude client, made on first use; tests pass a fake
-        self.steps = sorted(cfg.allowed_commands) + sorted(skills or {}) + [DONE]
+        self.steps = sorted(cfg.allowed_commands) + sorted(n for n, s in (skills or {}).items() if not s.targets) + [DONE]
         self.schema = answer_schema(self.steps)
         self.tool = {"name": TOOL_NAME, "description": "Do these steps in order, starting now.",
                      "strict": True, "input_schema": self.schema}
@@ -168,10 +170,11 @@ class Planner:
         del self.buffer[:-20000]  # bounded if the loop stalls
 
     async def decide(self, goal: str = "", frame: Frame | None = None, notes: str = "",
-                     progress: str = "") -> tuple[str, list[str]] | None:
+                     progress: str = "", targeted: list[str] = ()) -> tuple[str, list[str]] | None:
         """(summary, steps) from the chat since the last call, the goal and what's been done for
         it, the picture (with [ai].screenshots) and notes on how things are going; None when there
-        was no chat and no goal, or the call failed (the game is then left as it is)."""
+        was no chat and no goal, or the call failed (the game is then left as it is). `targeted`:
+        the steps of skills with a target that make sense right now ("go_to Professor Oak")."""
         if not self.buffer and not goal:
             return None
         batch, self.buffer = self.buffer, []
@@ -181,11 +184,13 @@ class Planner:
         content = "\n".join(parts + [format_chat(batch)])
         png = await asyncio.to_thread(frame.png) if frame is not None and self.cfg.ai.screenshots else None
         image = base64.b64encode(png).decode() if png else None
+        allowed = self.steps + [t for t in targeted if t not in self.steps]
+        schema = answer_schema(allowed) if targeted else self.schema
         try:
             if self.cfg.ai.provider == "ollama":
-                answer = await asyncio.to_thread(self._call_ollama, content, image)
+                answer = await asyncio.to_thread(self._call_ollama, content, image, schema)
             else:
-                answer = await self._call_claude(content, image)
+                answer = await self._call_claude(content, image, schema)
         except Exception as exc:  # API or network trouble: log it and keep the stream going
             status = getattr(exc, "status_code", None)
             log.error("AI call failed: %s%s", f"{status} " if status else "", getattr(exc, "message", exc))
@@ -193,19 +198,19 @@ class Planner:
         if not isinstance(answer, dict):
             return None
         summary = str(answer.get("summary", "")).strip()
-        steps = [s for s in answer.get("steps") or [] if s in self.steps][: self.cfg.ai.max_presses]
+        steps = [s for s in answer.get("steps") or [] if s in allowed][: self.cfg.ai.max_presses]
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
         self.previous = summary or self.previous
         log.info("AI: %s -> %s", summary, counted(steps) or "carry on")
         return summary, steps
 
-    def _call_ollama(self, content: str, image: str | None) -> dict | None:
+    def _call_ollama(self, content: str, image: str | None, schema: dict) -> dict | None:
         user = {"role": "user", "content": content, **({"images": [image]} if image else {})}
         reply = _http_json(f"{self.cfg.ai.ollama_url.rstrip('/')}/api/chat", {
             "model": model_name(self.cfg),
             "messages": [{"role": "system", "content": self.system}, user],
-            "format": self.schema,  # constrained decoding: only schema-valid JSON comes out
+            "format": schema,  # constrained decoding: only schema-valid JSON comes out
             "think": self.cfg.ai.effort != "low", "stream": False,  # thinking: better choices, slower
             "keep_alive": "30m",  # stay loaded in VRAM between windows
             "options": {"temperature": 0.3},
@@ -217,7 +222,7 @@ class Planner:
             log.warning("Ollama answer wasn't valid JSON: %.200s", text)
             return None
 
-    async def _call_claude(self, content: str, image: str | None) -> dict | None:
+    async def _call_claude(self, content: str, image: str | None, schema: dict) -> dict | None:
         if self.client is None:
             import anthropic  # optional dependency
 
@@ -231,7 +236,7 @@ class Planner:
             model=model_name(self.cfg),
             max_tokens=4000,
             system=self.system,
-            tools=[self.tool],
+            tools=[{**self.tool, "input_schema": schema}],
             tool_choice={"type": "auto"},
             output_config={"effort": self.cfg.ai.effort},
             betas=["server-side-fallback-2026-07-01"],
