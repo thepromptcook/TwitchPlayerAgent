@@ -92,3 +92,7 @@ def test_a_game_file_layers_on_the_main_config():
     assert cfg.twitch.channel == "your_channel_name"  # kept from the main config
     assert cfg.democracy.window_seconds == 5  # the game file wins where it says so
     assert cfg.meter.min_votes == 5
+    # every controller input by its own name, with holds and angles, under the game's own tuning
+    assert {"a", "rt", "lsclick", "menu", "up", "rsleft", "holda", "holdrsright", "holdlt"} <= cfg.allowed_commands
+    assert cfg.analog("stick") == {"ls", "rs", "holdls", "holdrs"} and cfg.analog("button") == {"lt", "rt", "holdlt", "holdrt"}
+    assert cfg.game.commands["lsup"]["seconds"] == 1.0 and cfg.game.commands["lsleft"]["seconds"] == 0.6

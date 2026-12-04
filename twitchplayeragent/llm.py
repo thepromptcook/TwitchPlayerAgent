@@ -11,7 +11,7 @@ import os
 import urllib.request
 
 from .chat import ChatMessage
-from .config import Config
+from .config import Config, describe_command
 
 log = logging.getLogger(__name__)
 
@@ -42,7 +42,7 @@ def build_system(cfg: Config) -> str:
     a = cfg.ai
     if cfg.game.commands:  # a controller game: name each command and what it does
         vocab = "Commands (each entry in presses runs one, in order):\n" + "\n".join(
-            f"- {n}: {cfg.game.commands[n].get('description', '')}".rstrip(": ")
+            f"- {n}: {cfg.game.commands[n].get('description') or describe_command(cfg.game.commands[n])}"
             for n in sorted(cfg.allowed_commands))
     else:
         vocab = f"Buttons: {', '.join(sorted(cfg.allowed_commands))}."

@@ -132,6 +132,22 @@ def check_command(name: str, spec: Any) -> None:
     ], f"command {name!r}: ")
 
 
+def controller_inputs() -> dict[str, dict]:
+    """The commands every controller game gets, the owner's rule: each input named after itself (a,
+    rt, lsclick, menu, the D-pad's up, lsup...), the triggers with amounts (rt30%), the sticks at an
+    angle (ls45at30%), and hold<name> of each. A game's [game.commands] override them by name."""
+    layer = {{"LS": "lsclick", "RS": "rsclick"}.get(b, b.lower()): {"button": b} for b in PAD_BUTTONS}
+    layer["lt"]["analog"] = layer["rt"]["analog"] = True
+    for side, seconds in (("left", 0.6), ("right", 0.3)):
+        layer[f"{side[0]}s"] = {"stick": side, "analog": True, "seconds": seconds,
+                                "description": f"the {side} stick toward an angle, chat only: {side[0]}s45at30%"}
+        for name, (x, y) in {"up": (0, 1), "down": (0, -1), "left": (-1, 0), "right": (1, 0)}.items():
+            layer[f"{side[0]}s{name}"] = {"stick": side, "x": x, "y": y, "seconds": seconds}
+    holds = {f"hold{n}": {k: v for k, v in s.items() if k not in ("seconds", "description")} | {"toggle": True}
+             for n, s in layer.items()}
+    return layer | holds
+
+
 def command_spec(commands: dict[str, dict], command: str) -> dict | None:
     """The [game.commands] entry a parsed command presses, with its amounts applied: "rt30%" is RT
     at 30 %, "ls45at30%" the left stick toward 45 degrees (clockwise from up), 30 % of the way."""
@@ -227,6 +243,8 @@ def load_config(paths: str | Path | list | None = None) -> Config:
     try:
         cfg = _build(Config, data)
         cfg.validate()
+        if cfg.game.commands:  # a controller game: every input by its own name, then the game's commands
+            cfg.game.commands = controller_inputs() | cfg.game.commands
     except (TypeError, ValueError) as exc:
         raise SystemExit(f"Config error in {' + '.join(map(str, paths)) or 'defaults'}: {exc}") from None
     return cfg
@@ -244,7 +262,8 @@ def _build(cls: type, data: dict[str, Any], section: str = "") -> Any:
     """A dataclass from a TOML table; nested tables become nested dataclasses."""
     unknown = set(data) - {f.name for f in fields(cls)}
     if unknown:
-        raise ValueError(f"unknown keys in {f'[{section}]' if section else 'the top level'}: {sorted(unknown)}")
+        where = f"[{section}]" if section else "the top level"
+        raise ValueError(f"unknown keys in {where}: {sorted(unknown)} (delete them, or check the spelling)")
     defaults, kwargs = cls(), {}
     for key, value in data.items():
         default = getattr(defaults, key)

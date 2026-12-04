@@ -24,17 +24,10 @@ are in the README ("GTA 6 on Xbox").
   Twitch content classification for a mature game.
 
 ## How the commands are mapped
-- **The owner's rule: every controller input has a command named after itself; function words are
-  secondary shortcuts.** Buttons `a` `b` `x` `y` `lb` `rb` `lt` `rt` `lsclick` `rsclick` `menu`
-  `view`, the D-pad `up` `down` `left` `right`, and stick pushes `lsup` `lsdown` `lsleft` `lsright`
-  (1 s / 0.6 s, a step of walking or steering) and `rsup` `rsdown` `rsleft` `rsright` (0.3 s, the
-  camera). Each also has `hold` + its name (`holdlt`, `holda`, `holdlsup`…), held until typed again
-  or `stop`; holds combine (`holdlt` + `holdrt` for a QTE). Chat ignores case, so `RT` works.
-  `test_docs.py` holds every controller game to this.
-- Amounts (`analog = true` on `lt` `rt` `ls` `rs` and their holds): `rt30%` presses RT 30 % (the `%`
-  is required: triggers have no angle), `rs90` pushes the right stick toward 90°, `ls45at30%` the left
-  stick toward 45° at 30 %. 0° is up, clockwise. Holds take them: `holdrt30%`, `holdls45at30%`.
-- The terminal logs each with what it does on the pad: `INPUT ls45at30%: left stick 45° 30% for 1s`.
+- The controller layer comes from the core (`controller_inputs()`, see `twitchplayeragent-core`):
+  every input by its own name, `rt30%` amounts, `ls45at30%` angles and `hold` versions. GTA only
+  tunes `lsup`/`lsdown` to 1 s steps (other left-stick pushes 0.6 s, the right stick 0.3 s) and adds
+  shortcuts. The terminal logs what each sends: `INPUT ls45at30%: left stick 45° 30% for 0.6s`.
 - Shortcuts that stay on until repeated or `stop` (a `release` command): `goforward`/`gobackward`/`goleftward`/
   `gorightward` (a new direction on the same stick replaces the old), `sprint` (stick up + LS: GTA VI
   runs on a left-stick click), `drive` (RT), `reverse` (LT), `aim` (LT; it locks on). Momentary
@@ -48,8 +41,8 @@ are in the README ("GTA 6 on Xbox").
   open the map (`view`); the AI notes tell the AI to avoid both unless chat clearly asks.
 - `[anarchy].max_queue = 10` (commands last up to a second, so the backlog stays short) and 5 s
   democracy rounds (Pokémon's 20 s is too slow for driving).
-- AI mode works unchanged: the prompt lists each command's `description`, and `ai_notes` explains
-  the toggles. It can't see the screen, so explicit commands work best.
+- AI mode: the prompt lists every command (its `description`, or what it sends), and `ai_notes`
+  says what each input does in GTA. It can't see the screen, so explicit commands work best.
 
 ## Gameplay the owner described
 - Locked car: `y`, `y` again to slim jim it, then a lock minigame: hold the right stick at the angle

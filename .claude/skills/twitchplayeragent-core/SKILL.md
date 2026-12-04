@@ -41,13 +41,13 @@ read it before touching PyBoy, Windows behavior, OBS or the page, and don't undo
   whole), builds the nested dataclasses (unknown keys name their section) and `validate()`s.
   A missing file or TOML syntax error names the file and line, with hints for unquoted text and
   curly quotes.
-- Controller games: `[game.commands]` entries (`check_command`; fields at the top of
-  `games/gta6.toml`) replace `[game].buttons` as the vocabulary (`Config.allowed_commands`) and
-  need backend `gamepad` (or `log`). `PAD_BUTTONS` maps their button names to vgamepad's. The
-  owner's rule: every controller input has a command named after itself (`a`, `rt`, D-pad `up`,
-  `lsup`...) and a `hold<input>` toggle, triggers take amounts (`rt30%`) and sticks angles
-  (`ls45at30%`, entries with `analog = true`); function words like `jump` are secondary shortcuts.
-  `test_docs.py` enforces it.
+- Controller games: a `[game.commands]` table (`check_command`; fields at the top of
+  `games/gta6.toml`) replaces `[game].buttons` as the vocabulary (`Config.allowed_commands`) and
+  needs backend `gamepad` (or `log`). `load_config` puts `controller_inputs()` under it, the
+  owner's rule: every input by its own name (`a`, `rt`, `lsclick`, `menu`, the D-pad's `up`,
+  `lsup`…), triggers with amounts (`rt30%`), sticks at an angle (`ls45at30%`, `analog = true`) and
+  `hold<name>` of each. A game file only tunes those and adds shortcuts (`jump`, `drive`), which
+  are secondary. `PAD_BUTTONS` maps button names to vgamepad's.
 - Renaming or removing a field breaks the owner's `config.toml`: tell them which line to change.
 
 ## Workflow
@@ -56,6 +56,8 @@ read it before touching PyBoy, Windows behavior, OBS or the page, and don't undo
   `msg`, `make_cfg`, `gta_cfg`, `drain` in `tests/conftest.py`), both games replayed offline
   through the real CLI (`test_offline_replay`), and the docs (`test_docs.py`: skills under 200
   lines with working links and every module, the example config, every game file).
+- A game's commands and what each sends: `python -c "from twitchplayeragent.config import *;
+  [print(n, describe_command(s)) for n, s in load_config(['config.example.toml', 'games/gta6.toml']).game.commands.items()]"`
 - Overlay page changes: `pytest -m browser` (fps, sound, JS errors) or
   `python tools/overlay_check.py` (the same, plus screenshots in `overlay-shots/`).
 - A new game: a `games/<game>.toml` (or `[game]` defaults for a Game Boy game) and a skill like

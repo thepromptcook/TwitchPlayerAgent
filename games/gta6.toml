@@ -2,6 +2,10 @@
 # (setup: README, "GTA 6 on Xbox"). Layer it on your config, which keeps your channel and overlay:
 #   python -m twitchplayeragent -c config.toml -c games/gta6.toml
 #
+# Every controller input already has a command named after itself, with amounts, angles and holds:
+# a, rt, rt30%, lsclick, menu, up (the D-pad), lsup, ls45at30%, holda, holdrs90... (config.py,
+# controller_inputs). This file only tunes some of them and adds GTA's own shortcuts.
+#
 # [game.commands]: chat word = { ... }, lowercase letters, never wait, anarchy or democracy.
 #   button       A B X Y LB RB LT RT LS RS MENU VIEW, and UP DOWN LEFT RIGHT on the D-pad
 #   stick        "left" or "right", pushed to x and y, each -1 to 1 (y = 1 is up)
@@ -16,97 +20,45 @@
 name = "Grand Theft Auto VI"
 ai_notes = """Grand Theft Auto VI story mode on an Xbox (Default control scheme), in Leonida \
 (Vice City and surroundings). The character walks, runs, drives, takes cover and fights; while \
-aiming, the target locks on. Commands described as on/off or "until stop" stay active until \
-repeated or until stop, so turn them off when chat moves on. Commands are named after the \
-controller input (a, rt, up is the D-pad, lsup pushes the left stick up, lsclick clicks it); words like jump or drive \
-are shortcuts. Avoid menu and view unless chat clearly asks: they pause the game or open the map. Chat may \
-also type amounts like rt30% or stick angles like ls45at30%; you can't, so use the nearest command. \
-A locked car: y, then y again to slim jim it, then hold the right stick at the angle the lock \
-minigame shows until it opens (you can hold holdrsup, holdrsright, holdrsdown or holdrsleft). \
-Chat may say things like \
-"steal that car", "drive to the beach", "shoot him" or "run away"."""
+aiming, the target locks on. Commands are named after the controller input: a jumps or climbs, b \
+crouches, x punches, y gets in or out of vehicles and interacts, lb holsters the weapon, rb takes \
+cover, lt aims or brakes, rt shoots or accelerates, lsclick runs, menu pauses, view opens the map, \
+lsup and the other ls commands move, the rs commands turn the camera; words like jump or drive are \
+shortcuts. Commands described as on/off or "until stop" stay active until repeated or until stop, \
+so turn them off when chat moves on. Avoid menu and view unless chat clearly asks. Chat may also \
+type amounts like rt30% or stick angles like ls45at30%; you can't, so use the nearest command. A \
+locked car: y, then y again to slim jim it, then hold the right stick at the angle the lock \
+minigame shows until it opens (you can hold holdrsup, holdrsright, holdrsdown or holdrsleft). Chat \
+may say things like "steal that car", "drive to the beach", "shoot him" or "run away"."""
 
-# The owner's rule: every input on the controller has a command named after itself (chat ignores case,
-# so RT works too); the words after them are shortcuts. Left out: the Xbox button, which would give
-# chat the console's guide (settings, store, sign-out).
+# Left out on purpose: the Xbox button, which would give chat the console's guide (settings, store,
+# sign-out).
 [game.commands]
-a       = { button = "A", description = "the A button: jump or climb" }
-b       = { button = "B", description = "the B button: crouch or stand up" }
-x       = { button = "X", description = "the X button: punch or melee attack" }
-y       = { button = "Y", description = "the Y button: get in or out of a vehicle, or interact" }
-lb      = { button = "LB", description = "the left bumper: holster or draw the weapon" }
-rb      = { button = "RB", description = "the right bumper: take cover" }
-lt      = { button = "LT", analog = true, description = "the left trigger, briefly: aim (on foot) or brake (in a car)" }
-rt      = { button = "RT", analog = true, description = "the right trigger, briefly: shoot once (on foot) or accelerate (in a car)" }
-lsclick = { button = "LS", description = "click the left stick: run" }
-rsclick = { button = "RS", description = "click the right stick" }
-menu    = { button = "MENU", description = "the Menu button: pause menu" }
-view    = { button = "VIEW", description = "the View button: the map" }
-up      = { button = "UP", description = "D-pad up" }
-down    = { button = "DOWN", description = "D-pad down" }
-left    = { button = "LEFT", description = "D-pad left" }
-right   = { button = "RIGHT", description = "D-pad right" }
-lsup    = { stick = "left", y = 1, seconds = 1.0, description = "left stick up: move forward briefly (steers straight in a car)" }
-lsdown  = { stick = "left", y = -1, seconds = 1.0, description = "left stick down: move backward briefly" }
-lsleft  = { stick = "left", x = -1, seconds = 0.6, description = "left stick left: move or steer left briefly" }
-lsright = { stick = "left", x = 1, seconds = 0.6, description = "left stick right: move or steer right briefly" }
-rsup    = { stick = "right", y = 1, seconds = 0.3, description = "right stick up: tilt the camera up" }
-rsdown  = { stick = "right", y = -1, seconds = 0.3, description = "right stick down: tilt the camera down" }
-rsleft  = { stick = "right", x = -1, seconds = 0.3, description = "right stick left: turn the camera left" }
-rsright = { stick = "right", x = 1, seconds = 0.3, description = "right stick right: turn the camera right" }
-ls      = { stick = "left", analog = true, seconds = 1.0, description = "the left stick toward an angle: ls45, ls45at30%" }
-rs      = { stick = "right", analog = true, seconds = 0.3, description = "the right stick toward an angle: rs90, rs90at50%" }
-# Hold any input: stays held until the same hold command again, or stop
-holda       = { button = "A", toggle = true, description = "hold the A button until repeated or stop" }
-holdb       = { button = "B", toggle = true, description = "hold the B button until repeated or stop" }
-holdx       = { button = "X", toggle = true, description = "hold the X button until repeated or stop" }
-holdy       = { button = "Y", toggle = true, description = "hold the Y button until repeated or stop" }
-holdlb      = { button = "LB", toggle = true, description = "hold the left bumper until repeated or stop" }
-holdrb      = { button = "RB", toggle = true, description = "hold the right bumper until repeated or stop" }
-holdlt      = { button = "LT", analog = true, toggle = true, description = "hold the left trigger until repeated or stop" }
-holdrt      = { button = "RT", analog = true, toggle = true, description = "hold the right trigger until repeated or stop" }
-holdlsclick = { button = "LS", toggle = true, description = "hold the left stick click until repeated or stop" }
-holdrsclick = { button = "RS", toggle = true, description = "hold the right stick click until repeated or stop" }
-holdmenu    = { button = "MENU", toggle = true, description = "hold the Menu button until repeated or stop" }
-holdview    = { button = "VIEW", toggle = true, description = "hold the View button until repeated or stop" }
-holdup      = { button = "UP", toggle = true, description = "hold D-pad up until repeated or stop" }
-holddown    = { button = "DOWN", toggle = true, description = "hold D-pad down until repeated or stop" }
-holdleft    = { button = "LEFT", toggle = true, description = "hold D-pad left until repeated or stop" }
-holdright   = { button = "RIGHT", toggle = true, description = "hold D-pad right until repeated or stop" }
-holdlsup    = { stick = "left", y = 1, toggle = true, description = "hold the left stick up until repeated or stop" }
-holdlsdown  = { stick = "left", y = -1, toggle = true, description = "hold the left stick down until repeated or stop" }
-holdlsleft  = { stick = "left", x = -1, toggle = true, description = "hold the left stick left until repeated or stop" }
-holdlsright = { stick = "left", x = 1, toggle = true, description = "hold the left stick right until repeated or stop" }
-holdrsup    = { stick = "right", y = 1, toggle = true, description = "hold the right stick up until repeated or stop" }
-holdrsdown  = { stick = "right", y = -1, toggle = true, description = "hold the right stick down until repeated or stop" }
-holdrsleft  = { stick = "right", x = -1, toggle = true, description = "hold the right stick left until repeated or stop" }
-holdrsright = { stick = "right", x = 1, toggle = true, description = "hold the right stick right until repeated or stop" }
-holdls      = { stick = "left", analog = true, toggle = true, description = "hold the left stick at an angle until repeated or stop: holdls45at30%" }
-holdrs      = { stick = "right", analog = true, toggle = true, description = "hold the right stick at an angle until repeated or stop: holdrs90" }
-# Shortcuts
-start     = { button = "MENU", description = "same as menu" }
+lsup        = { stick = "left", y = 1, seconds = 1.0, description = "move forward a step (steers straight in a car)" }
+lsdown      = { stick = "left", y = -1, seconds = 1.0, description = "move backward a step" }
+start       = { button = "MENU", description = "same as menu" }
 goforward   = { stick = "left", y = 1, toggle = true, description = "keep walking forward until stop" }
 gobackward  = { stick = "left", y = -1, toggle = true, description = "keep walking backward until stop" }
 goleftward  = { stick = "left", x = -1, toggle = true, description = "keep walking left until stop" }
 gorightward = { stick = "left", x = 1, toggle = true, description = "keep walking right until stop" }
-sprint    = { stick = "left", y = 1, button = "LS", toggle = true, description = "run forward until stop (GTA VI runs on a left-stick click)" }
-stop      = { release = true, description = "let go of everything: walking, running, aiming, driving" }
-lookleft  = { stick = "right", x = -0.7, seconds = 0.4, description = "turn the camera left" }
-lookright = { stick = "right", x = 0.7, seconds = 0.4, description = "turn the camera right" }
-lookup    = { stick = "right", y = 0.5, seconds = 0.3, description = "tilt the camera up" }
-lookdown  = { stick = "right", y = -0.5, seconds = 0.3, description = "tilt the camera down" }
-lookback  = { stick = "right", x = 1, seconds = 0.9, description = "turn the camera around" }
-jump      = { button = "A", description = "jump or climb" }
-crouch    = { button = "B", description = "crouch or stand up" }
-melee     = { button = "X", description = "punch or melee attack" }
-enter     = { button = "Y", description = "get in or out of a vehicle, or interact" }
-cover     = { button = "RB", description = "take cover" }
-holster   = { button = "LB", description = "holster or draw the weapon" }
-shoot     = { button = "RT", description = "shoot once" }
-aim       = { button = "LT", toggle = true, description = "aim on/off; while aiming, shoot hits the locked-on target" }
-drive     = { button = "RT", toggle = true, description = "accelerate on/off (steer with lsleft and lsright)" }
-reverse   = { button = "LT", toggle = true, description = "brake and reverse on/off" }
-handbrake = { button = "A", seconds = 0.6, description = "handbrake" }
+sprint      = { stick = "left", y = 1, button = "LS", toggle = true, description = "run forward until stop (GTA VI runs on a left-stick click)" }
+stop        = { release = true, description = "let go of everything: walking, running, aiming, driving" }
+lookleft    = { stick = "right", x = -0.7, seconds = 0.4, description = "turn the camera left" }
+lookright   = { stick = "right", x = 0.7, seconds = 0.4, description = "turn the camera right" }
+lookup      = { stick = "right", y = 0.5, seconds = 0.3, description = "tilt the camera up" }
+lookdown    = { stick = "right", y = -0.5, seconds = 0.3, description = "tilt the camera down" }
+lookback    = { stick = "right", x = 1, seconds = 0.9, description = "turn the camera around" }
+jump        = { button = "A", description = "jump or climb" }
+crouch      = { button = "B", description = "crouch or stand up" }
+melee       = { button = "X", description = "punch or melee attack" }
+enter       = { button = "Y", description = "get in or out of a vehicle, or interact" }
+cover       = { button = "RB", description = "take cover" }
+holster     = { button = "LB", description = "holster or draw the weapon" }
+shoot       = { button = "RT", description = "shoot once" }
+aim         = { button = "LT", toggle = true, description = "aim on/off; while aiming, shoot hits the locked-on target" }
+drive       = { button = "RT", toggle = true, description = "accelerate on/off (steer with lsleft and lsright)" }
+reverse     = { button = "LT", toggle = true, description = "brake and reverse on/off" }
+handbrake   = { button = "A", seconds = 0.6, description = "handbrake" }
 
 [backend]
 type = "gamepad"

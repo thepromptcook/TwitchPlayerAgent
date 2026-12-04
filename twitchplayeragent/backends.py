@@ -32,7 +32,7 @@ class Backend:
 class LogBackend(Backend):
     """--dry-run: only records presses."""
 
-    def __init__(self, delay: float = 0.05) -> None:
+    def __init__(self, delay: float = 0.0) -> None:
         self.delay, self.pressed = delay, []
 
     def press(self, command: str) -> None:
