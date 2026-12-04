@@ -51,6 +51,11 @@ are in the README ("GTA 6 on Xbox").
 - AI mode works unchanged: the prompt lists each command's `description`, and `ai_notes` explains
   the toggles. It can't see the screen, so explicit commands work best.
 
+## Gameplay the owner described
+- Locked car: `y`, `y` again to slim jim it, then a lock minigame: hold the right stick at the angle
+  shown, `holdrs<degrees>`. A new `holdrs…` replaces the old angle, so chat can sweep (`holdrs90`,
+  `holdrs100`…) without letting go; `stop` or the same command again releases it.
+
 ## Unverified (only checkable on the owner's PC)
 - The button map comes from published Default-scheme guides; handbrake on A and running on an LS
   click are the least certain. The camera turn sizes likely need tuning to GTA's sensitivity.

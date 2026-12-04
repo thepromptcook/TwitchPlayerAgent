@@ -21,6 +21,8 @@ repeated or until stop, so turn them off when chat moves on. Commands are named 
 controller input (a, rt, up is the D-pad, lsup pushes the left stick up, lsclick clicks it); words like jump or drive \
 are shortcuts. Avoid menu and view unless chat clearly asks: they pause the game or open the map. Chat may \
 also type amounts like rt30% or stick angles like ls45at30%; you can't, so use the nearest command. \
+A locked car: y, then y again to slim jim it, then hold the right stick at the angle the lock \
+minigame shows until it opens (you can hold holdrsup, holdrsright, holdrsdown or holdrsleft). \
 Chat may say things like \
 "steal that car", "drive to the beach", "shoot him" or "run away"."""
 
