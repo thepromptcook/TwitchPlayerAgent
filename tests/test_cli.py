@@ -49,7 +49,7 @@ def test_log_lines_are_prefixed_once(capsys):
     finally:
         root.handlers, root.level = saved, level
     err = capsys.readouterr().err
-    assert "twitchplayeragent.engine: PRESS up" in err and "INFO:" not in err
+    assert "twitchplayeragent.engine: INPUT up" in err and "INFO:" not in err
 
 
 @pytest.mark.parametrize("text,error", [
