@@ -277,7 +277,7 @@ class Engine:
         while True:  # a fixed cadence: a slow call shortens the next wait instead of drifting
             deadline = max(deadline + self.cfg.ai.window_seconds, loop.time())
             while loop.time() < deadline:
-                if self.ai_on and self.working and not (self.queue or self.pressing) and loop.time() - last > 0.5:
+                if self.ai_on and self.working and not (self.queue or self.pressing) and loop.time() - last > 0.1:
                     break
                 await asyncio.sleep(0.05)
             last = loop.time()

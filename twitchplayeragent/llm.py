@@ -26,7 +26,8 @@ log = logging.getLogger(__name__)
 TOOL_NAME = "play"
 DONE = "done"  # the step that says the goal is reached: reaching it in the queue clears the goal
 MAX_CHAT_LINES = 300  # distinct lines per call; above this, an even sample
-DEFAULT_MODELS = {"claude": "claude-haiku-5-5", "ollama": "qwen3.5:27b", "teacher": "the game's own planner"}
+DEFAULT_MODELS = {"claude": "claude-haiku-5-5", "ollama": "qwen3.5:27b", "openai": "local",
+                  "teacher": "the game's own planner"}
 
 
 def model_name(cfg: Config) -> str:
@@ -158,6 +159,14 @@ def unavailable(cfg: Config, check_server: bool = True) -> str:
     requests (up to 10 s), so a mid-stream !mode ai never stalls chat."""
     if cfg.ai.provider == "teacher":
         return ""
+    if cfg.ai.provider == "openai":  # llama.cpp's llama-server, LM Studio, vLLM: an OpenAI-style server
+        if not check_server:
+            return ""
+        try:
+            _http_json(f"{cfg.ai.openai_url.rstrip('/')}/models", timeout=5)
+        except (OSError, ValueError):
+            return f"no model server answers at {cfg.ai.openai_url}. Start it (llama-server --port 8081 ...)."
+        return ""
     if cfg.ai.provider == "ollama":
         if not check_server:
             return ""
@@ -246,9 +255,11 @@ class Planner:
         started = time.monotonic()
         try:
             if self.cfg.ai.provider == "teacher":  # no model: the game's own next step, else the first option
-                answer = {"summary": goal[:200], "steps": list(suggested) or allowed[:1]}
+                answer = {"summary": goal[:200], "steps": [s for s in suggested if s in allowed] or allowed[:1]}
             elif self.cfg.ai.provider == "ollama":
                 answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
+            elif self.cfg.ai.provider == "openai":
+                answer = await in_daemon_thread(self._call_openai, content, image, answer_schema(allowed))
             else:
                 answer = await self._call_claude(content, image, answer_schema(allowed))
         except Exception as exc:  # API or network trouble: log it and keep the stream going
@@ -283,6 +294,25 @@ class Planner:
             return json.loads(text)
         except json.JSONDecodeError:
             log.warning("Ollama answer wasn't valid JSON: %.200s", text)
+            return None
+
+    def _call_openai(self, content: str, image: str | None, schema: dict) -> dict | None:
+        """An OpenAI-style server (llama.cpp's llama-server, LM Studio, vLLM): how a fine-tuned
+        GGUF from tools/finetune.py runs when Ollama won't load it. Structured output keeps the
+        answer to the schema."""
+        user = [{"type": "text", "text": content}] + (
+            [{"type": "image_url", "image_url": {"url": f"data:image/png;base64,{image}"}}] if image else [])
+        reply = _http_json(f"{self.cfg.ai.openai_url.rstrip('/')}/chat/completions", {
+            "model": model_name(self.cfg),
+            "messages": [{"role": "system", "content": self.system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": TOOL_NAME, "strict": True, "schema": schema}},
+            "temperature": 0.3, "max_tokens": 200,
+        }, timeout=max(60, self.cfg.ai.window_seconds * 3))
+        text = (reply.get("choices") or [{}])[0].get("message", {}).get("content", "")
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            log.warning("The model server's answer wasn't valid JSON: %.200s", text)
             return None
 
     async def _call_claude(self, content: str, image: str | None, schema: dict) -> dict | None:

@@ -105,6 +105,18 @@ the game's own planner play as fast as the emulator goes: `python tools/checkpoi
 saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120`. Skills wait in game
 time, so `[backend.pyboy] speed = 2` (or more) speeds up a normal run too.
 
+Training a local model on those runs (on the PC with the GPU; Unsloth in its own Python
+environment, see `tools/finetune.py`):
+1. Record runs: `python tools/checkpoints.py saves/pokemon_red.state --teacher --guidance goals
+   --save-milestones --speed 0 --milestones 9 --minutes 120` (the game's planner plays; every
+   decision is saved with what it chose, and a checkpoint at each milestone).
+2. `python tools/dataset.py`, then `python tools/finetune.py` (Qwen3.5-2B by default: it fits 8 GB).
+3. Run it: `ollama create pokemon -f models/pokemon/Modelfile` and `[ai] model = "pokemon"`, or
+   llama.cpp's `llama-server -m models/pokemon/<the .gguf> --jinja --port 8081` and
+   `[ai] provider = "openai"`.
+4. Score it from the checkpoints: `python tools/checkpoints.py logs/<checkpoint>.state --guidance goals`
+   (`logs/checkpoints.csv`), against the untrained model.
+
 When it does something odd: type `!look` in the terminal to log exactly what it sees (Pokémon
 draws a map of the walls around the player), and send `logs/last-run.log`: it has every decision,
 what the AI read and what it answered. `!save name` keeps the game as it is in

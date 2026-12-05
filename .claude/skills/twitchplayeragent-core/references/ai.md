@@ -8,7 +8,7 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
 
 ## A turn (`Engine._decide`, `Planner.decide(goal, frame, notes, progress, options, can_finish, idle)`)
 - When: every `window_seconds` (10; GTA 3) if chat arrived. While there's something to work on
-  (a `!goal`, or the skills' `objective` hook) it decides again as soon as its steps are done (0.5 s
+  (a `!goal`, or the skills' `objective` hook) it decides again as soon as its steps are done (0.1 s
   apart at least), and never while steps of its plan are still waiting unless chat spoke. A failed
   call is logged and the game left as it is.
 - `Engine.view(backend)` reads the hooks into a `View`: `state`, `objective`, `milestone`,
@@ -32,6 +32,14 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `[ai] provider = "teacher"`: no model, `Planner.decide` answers the game's `suggested` steps (else
   the first option), recorded like any decision: checks the skills and story fast, and with
   `--speed 0` records runs to fine-tune on far faster than real time.
+- Training a local model on it (the way toward one model playing alone): teacher runs at
+  `--guidance goals` record inputs as the model will see them with the teacher's step as the label;
+  `tools/dataset.py` makes chat examples; `tools/finetune.py` (Unsloth, run on the owner's PC, not
+  testable here) trains a 16-bit LoRA of Qwen3.5-2B (fits 8 GB; 4B needs ~10 GB; Unsloth advises
+  against 4-bit for Qwen3.5) on the answers only, text only this round, and exports a q4_k_m GGUF.
+  It runs in Ollama if `ollama create` takes it, else in llama.cpp's `llama-server` with
+  `[ai] provider = "openai"` (`Planner._call_openai`: `/chat/completions` with a `json_schema`
+  `response_format`; `[ai] openai_url`, default port 8081 since the overlay has 8080).
 - `Game.wait` counts emulator frames when the backend has `frames` (PyBoy), capped at twice the
   clock time: skills wait in game time, so a faster `speed` makes them faster too.
 - One option and no chat: the engine runs it without a model call (`AUTO:` in the log). Pokémon

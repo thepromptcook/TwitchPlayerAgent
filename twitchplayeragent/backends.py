@@ -273,7 +273,8 @@ class PyBoyBackend(Backend):
                     break  # window closed, or Ctrl+C
                 ticks += 1
                 self.frames = ticks
-                self._publish(pyboy)
+                if self.speed == 1 or ticks % 4 == 0:  # faster than real time, every frame is wasted work
+                    self._publish(pyboy)
                 if job is not None:
                     frame += 1
                     if frame == self.hold_frames:

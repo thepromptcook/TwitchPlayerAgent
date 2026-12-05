@@ -104,6 +104,11 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     assert first["messages"][1]["content"][0]["type"] == "image"
     assert json.loads(first["messages"][2]["content"])["steps"] == ["down"]
     assert json.loads(second["messages"][2]["content"])["steps"] == ["up"]
+    spec = importlib.util.spec_from_file_location("finetune", "tools/finetune.py")  # this round: text only
+    finetune = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(finetune)
+    plain = finetune.text_only(first["messages"])
+    assert plain[1]["content"].startswith("<goal>beat Brock</goal>") and all(isinstance(m["content"], str) for m in plain)
 
 
 def test_the_teacher_takes_the_games_own_step_without_a_model():
@@ -204,15 +209,16 @@ def fake_ollama():
             self.end_headers()
             self.wfile.write(data)
 
-        def do_GET(self):  # /api/tags
-            self._send({"models": [{"name": n} for n in state["models"]]})
+        def do_GET(self):  # /api/tags; /v1/models
+            self._send({"models": [{"name": n} for n in state["models"]], "data": []})
 
-        def do_POST(self):  # /api/chat
+        def do_POST(self):  # /api/chat; /v1/chat/completions (an OpenAI-style server)
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             if self.path == "/api/show":
                 return self._send({"capabilities": state["capabilities"]})
             state["requests"].append(body)
-            self._send({"message": {"role": "assistant", "content": json.dumps(state["reply"])}})
+            answer = {"role": "assistant", "content": json.dumps(state["reply"])}
+            self._send({"choices": [{"message": answer}]} if self.path.startswith("/v1/") else {"message": answer})
 
         def log_message(self, *args):
             pass
@@ -240,6 +246,19 @@ def test_ollama_decides_with_the_schema(fake_ollama):
     fake_ollama["reply"] = "not an object"  # a bad answer is skipped
     p.add(msg("ash", "up"))
     assert asyncio.run(p.decide()) is None
+
+
+def test_an_openai_style_server_decides_with_the_schema(fake_ollama):
+    """llama-server (or LM Studio, vLLM) running a fine-tuned GGUF: provider "openai"."""
+    cfg = ai_cfg(provider="openai", openai_url=fake_ollama["url"] + "/v1")
+    assert unavailable(cfg) == ""
+    p = Planner(cfg)
+    p.add(msg("ash", "walk up a bit"))
+    assert asyncio.run(p.decide()) == ("go up", ["up", "up"])
+    sent = fake_ollama["requests"][0]
+    assert sent["response_format"]["json_schema"]["schema"] == p.schema
+    assert "walk up a bit" in sent["messages"][1]["content"][0]["text"]
+    assert "no model server" in unavailable(ai_cfg(provider="openai", openai_url="http://127.0.0.1:9/v1"))
 
 
 def test_ollama_startup_checks(fake_ollama):

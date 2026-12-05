@@ -26,3 +26,6 @@ dist/
 # Run logs (logs/last-run.log) and the overlay text files
 logs/
 overlay/
+
+# Fine-tuned models (tools/finetune.py)
+models/

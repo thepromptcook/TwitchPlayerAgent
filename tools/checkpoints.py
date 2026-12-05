@@ -52,6 +52,7 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
     Path(p.state_file).parent.mkdir(exist_ok=True)
     shutil.copy(checkpoint, p.state_file)  # autosave and quitting write to the copy
     backend, engine, stop = make_backend(cfg), Engine(cfg), threading.Event()
+    backend.on_frame = engine.screen.set  # the screens recorded with each decision
     where = engine.hook("milestone") or engine.hook("objective")
     seen = {"start": "", "end": ""}
 

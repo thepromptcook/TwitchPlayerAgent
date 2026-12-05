@@ -58,6 +58,7 @@ class AIConfig:
     model: str = ""
     effort: str = "low"
     ollama_url: str = "http://localhost:11434"
+    openai_url: str = "http://localhost:8081/v1"
     window_seconds: float = 10.0
     max_presses: int = 9
     screenshots: bool = False
@@ -227,7 +228,8 @@ class Config:
             (game.commands or not bad_buttons, f"unknown buttons in [game].buttons: {bad_buttons}"),
             (meter.start_mode in ("anarchy", "democracy"), "[meter].start_mode must be 'anarchy' or 'democracy'"),
             (0 < meter.to_democracy <= 1 and 0 < meter.to_anarchy <= 1, "[meter] thresholds must be between 0 and 1"),
-            (ai.provider in ("claude", "ollama", "teacher"), "[ai].provider must be 'claude', 'ollama' or 'teacher'"),
+            (ai.provider in ("claude", "ollama", "openai", "teacher"),
+             "[ai].provider must be 'claude', 'ollama', 'openai' or 'teacher'"),
             (ai.guidance in ("steps", "goals", "none"), "[ai].guidance must be 'steps', 'goals' or 'none'"),
             (ai.window_seconds > 0 and ai.max_presses >= 1, "[ai] window_seconds and max_presses must be positive"),
         ])
