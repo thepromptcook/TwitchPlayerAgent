@@ -323,3 +323,15 @@ def test_guidance_sets_how_much_the_story_helps():
     assert "<goal>Walk north out of Pallet Town" in sent["steps"][0] and sent["steps"][1][0] == "travel_to Route 1"
     assert "<goal>Meet Professor Oak" in sent["goals"][0] and "travel_to Route 1" not in sent["goals"][1]
     assert "<goal>Play the game to its end" in sent["none"][0]
+
+
+def test_a_new_move_replaces_one_that_doesnt_hit_never_the_reverse():
+    """A plain "yes" forgot Ivysaur's Tackle for PoisonPowder in the owner's run: Vine Whip's 10 PP
+    were then all it had."""
+    kanto = Kanto()
+    game = game_in(kanto)
+    learn = POKEMON.battle.worth_learning
+    give_team(kanto, moves=((33, 35), (39, 30)))  # TACKLE, TAIL WHIP
+    assert learn(game, "make room for / VINE WHIP?") and not learn(game, "make room for / TAIL WHIP?")
+    give_team(kanto, moves=((33, 35), (22, 10)))  # both hit: keep them
+    assert not learn(game, "make room for / VINE WHIP?")

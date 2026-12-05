@@ -45,6 +45,15 @@ def best_move(game) -> int | None:
     return best[0]
 
 
+def worth_learning(game, text: str) -> bool:
+    """Learn a move that hits in place of one that doesn't (Growl), never the other way round: a
+    "yes" by default once forgot Tackle for PoisonPowder, and Vine Whip's 10 PP ran out."""
+    name = " ".join(text.split("room for")[-1].replace("/", " ").replace("?", " ").split())
+    data, known = move_data(game.rom), party(game)[0].moves
+    new = MOVES.index(name) if name in MOVES else 0
+    return bool(data.get(new, (0,))[0]) and any(not data.get(move, (0,))[0] for move, _ in known)
+
+
 def outcome(game, started_in: int) -> str:
     """How a battle ended. Losing sends you to the last Pokémon Center (or home), healed: the map
     changing is how to tell."""
@@ -86,7 +95,14 @@ def fight(game) -> str:
                 game.press("a")  # the move under the cursor
         elif question(rows):
             lower = text.lower()
-            choose(game, "NO" if "older move" in lower or "change" in lower or "nickname" in lower else "YES")
+            if "make room" in lower or "older move" in lower:  # "Delete an older move to make room for X?"
+                choose(game, "YES" if worth_learning(game, text) else "NO")
+            else:  # next Pokémon: yes; switch, nickname: no; "Abandon learning X?": yes
+                choose(game, "NO" if "change" in lower or "nickname" in lower else "YES")
+        elif "forgotten" in text.lower():  # "Which move should be forgotten?": the weakest
+            weakest = min(party(game)[0].moves, key=lambda m: move_data(game.rom).get(m[0], (0,))[0])
+            if not choose(game, MOVES[weakest[0]]):
+                game.press("b")
         elif "bring out which" in text.lower() or "choose a" in text.lower():  # our Pokémon fainted
             ready = [m.name for m in party(game) if m.hp > 0]
             if not ready or not choose(game, ready[0]):
