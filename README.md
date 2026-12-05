@@ -105,8 +105,11 @@ the game's own planner play as fast as the emulator goes: `python tools/checkpoi
 saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120`. Skills wait in game
 time, so `[backend.pyboy] speed = 2` (or more) speeds up a normal run too.
 
-Training a local model on those runs (on the PC with the GPU; Unsloth in its own Python
-environment, see `tools/finetune.py`):
+All of it in one command, left to run for a few hours: `python tools/autopilot.py` records teacher
+runs, builds the dataset, scores the untrained model, trains, serves the result with llama-server,
+scores it, lets it play alone from every milestone checkpoint, and writes `logs/autopilot/report.md`
+(every step's output beside it). Close Ollama's chats and your own llama-server first. The steps,
+one by one (on the PC with the GPU; Unsloth in its own Python environment, see `tools/finetune.py`):
 1. Record runs: `python tools/checkpoints.py saves/pokemon_red.state --teacher --guidance goals
    --save-milestones --speed 0 --milestones 9 --minutes 120` (the game's planner plays; every
    decision is saved with what it chose, and a checkpoint at each milestone).

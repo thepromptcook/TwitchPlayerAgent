@@ -37,6 +37,11 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `tools/dataset.py` makes chat examples; `tools/finetune.py` (Unsloth, run on the owner's PC, not
   testable here) trains a 16-bit LoRA of Qwen3.5-2B (fits 8 GB; 4B needs ~10 GB; Unsloth advises
   against 4-bit for Qwen3.5) on the answers only, text only this round, and exports a q4_k_m GGUF.
+  `tools/autopilot.py` runs a whole round unattended (teacher runs → dataset → untrained score on
+  Ollama, then unloads it → finetune/export in `--train-python` → llama-server on 8081 → trained
+  score → the trained model alone from the save and every milestone checkpoint short of `LATER` →
+  `logs/autopilot/report.md`, each step's output in `logs/autopilot/<step>.log`), by calling the
+  other tools as subprocesses with config layers (`logs/autopilot/*.toml`).
   Against memorizing: `tools/dataset.py` shuffles the steps list in each example and keeps the
   latest 20% of decisions (later parts of the game) out, in `logs/dataset-test.jsonl`;
   `tools/evaluate.py` scores a model on them (agreement with the teacher's step, time, the

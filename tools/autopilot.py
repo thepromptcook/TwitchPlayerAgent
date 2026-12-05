@@ -1,0 +1,172 @@
+"""One command for a whole round: record, train, test, report. Start it, leave it for a few hours
+(overnight), then read logs/autopilot/report.md, or ask Claude to (every step's output is kept
+beside it).
+
+    python tools/autopilot.py                       # the whole round
+    python tools/autopilot.py --skip-record         # train and test on what's already recorded
+    python tools/autopilot.py --skip-train          # test the model trained last time
+
+1. Record: --runs teacher runs from your save (saves/pokemon_red.state) to the end of the story the
+   teacher knows, as fast as the emulator goes, with a checkpoint at each milestone. Each run
+   differs a little (wild battles, timing), which is what training needs.
+2. Dataset: tools/dataset.py (the latest 20% of decisions kept out, to test on).
+3. Untrained score: tools/evaluate.py on the Ollama model in config.toml (if Ollama runs), which is
+   then unloaded so training has the GPU.
+4. Train: tools/finetune.py, then --export, with the Python of --train-python (Unsloth).
+5. Serve: llama-server (winget install llama.cpp) with the new model on port 8081.
+6. Trained score: tools/evaluate.py on the kept-out decisions.
+7. Play: the trained model from every milestone checkpoint, guidance "goals" (no suggested steps),
+   3x speed, --play-minutes each: did it get past the milestone on its own?
+8. Report: logs/autopilot/report.md (and logs/checkpoints.csv keeps every replay's row).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+OUT = Path("logs/autopilot")
+PORT = 8081
+
+
+def run(name: str, args: list[str], python: str = sys.executable) -> str:
+    """A step's tool, its output kept in logs/autopilot/<name>.log and returned."""
+    print(f"== {name}: {' '.join(args)}", flush=True)
+    started = time.monotonic()
+    done = subprocess.run([python, *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8",
+                          errors="replace")
+    text = done.stdout + done.stderr
+    (OUT / f"{name}.log").write_text(text, encoding="utf-8")
+    print(f"   {'done' if done.returncode == 0 else f'FAILED ({done.returncode})'} in "
+          f"{(time.monotonic() - started) / 60:.1f} min", flush=True)
+    return text if done.returncode == 0 else f"FAILED\n{text[-3000:]}"
+
+
+def toml(name: str, ai: dict) -> str:
+    """A config layer over config.toml for one step (which model and server)."""
+    path = OUT / f"{name}.toml"
+    path.write_text("[ai]\n" + "".join(f"{k} = {json.dumps(v)}\n" for k, v in ai.items()), encoding="utf-8")
+    return str(path)
+
+
+def answers(url: str) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=3):
+            return True
+    except OSError:
+        return False
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--save", default="saves/pokemon_red.state", help="where the teacher runs start")
+    p.add_argument("--runs", type=int, default=2)
+    p.add_argument("--minutes", type=float, default=45, help="time limit of each teacher run")
+    p.add_argument("--play-minutes", type=float, default=15, help="time limit of each checkpoint the model plays")
+    p.add_argument("--train-python", default=str(Path.home() / "unsloth_env" / "Scripts" / "python.exe"))
+    p.add_argument("--skip-record", action="store_true")
+    p.add_argument("--skip-train", action="store_true")
+    args = p.parse_args()
+    OUT.mkdir(parents=True, exist_ok=True)
+    config = ["-c", "config.toml"] if (ROOT / "config.toml").is_file() else []
+    report = [f"# Autopilot round, {time.strftime('%Y-%m-%d %H:%M')}", ""]
+    started = time.monotonic()
+
+    if not args.skip_record:  # 1
+        report += ["## 1. Teacher runs (no model)", ""]
+        for n in range(1, args.runs + 1):
+            text = run(f"record-{n}", ["tools/checkpoints.py", args.save, *config, "--teacher", "--guidance",
+                                       "goals", "--save-milestones", "--speed", "0", "--milestones", "99",
+                                       "--minutes", str(args.minutes)])
+            result = [line for line in text.splitlines() if " in " in line and ("got past" in line or "stuck on" in line)]
+            stuck = len(re.findall(r"Stuck:|Goal dropped:", text))
+            report.append(f"- run {n}: {result[-1] if result else text.splitlines()[-1] if text else 'no output'}"
+                          f" ({stuck} stuck warnings)")
+        report.append("")
+
+    text = run("dataset", ["tools/dataset.py"])  # 2
+    report += ["## 2. Dataset", "", text.strip().splitlines()[-1] if text.strip() else "no output", ""]
+
+    scores = []
+    ollama = config and answers("http://localhost:11434/api/tags")
+    if ollama:  # 3
+        text = run("score-untrained", ["tools/evaluate.py", *config, "-c", toml("untrained", {"provider": "ollama"})])
+        scores.append(("untrained (Ollama, config.toml's model)", text))
+        try:  # unload it: training needs the GPU
+            from twitchplayeragent.config import load_config
+            model = load_config([config[1]]).ai.model or "qwen3.5:27b"
+            urllib.request.urlopen(urllib.request.Request("http://localhost:11434/api/generate", method="POST",
+                                   data=json.dumps({"model": model, "keep_alive": 0}).encode()), timeout=30)
+        except Exception:
+            pass
+
+    gguf = ROOT / "models" / "pokemon_gguf"
+    if not args.skip_train:  # 4
+        if not Path(args.train_python).is_file():
+            report += ["## 4. Training", "", f"skipped: no Unsloth Python at {args.train_python}", ""]
+        else:
+            text = run("train", ["tools/finetune.py"], python=args.train_python)
+            if text.startswith("FAILED") and "'loss'" in text:  # trained, but the GGUF step failed: once more
+                text = run("export", ["tools/finetune.py", "--export"], python=args.train_python)
+            report += ["## 4. Training", "", "\n".join(l for l in text.splitlines() if "'loss'" in l)[-600:] or text[-600:], ""]
+
+    models = sorted(gguf.glob("*.gguf"), key=lambda f: f.stat().st_mtime)
+    server = shutil.which("llama-server") or shutil.which("llama-server.exe")
+    busy = answers(f"http://127.0.0.1:{PORT}/v1/models")
+    if not models or not server or busy:  # 5
+        why = ("no GGUF in " + str(gguf) if not models else "llama-server is not on PATH (winget install llama.cpp)"
+               if not server else f"something already answers on port {PORT}: close your own llama-server first")
+        report += ["## 5-7. Trained model", "", f"skipped: {why}", ""]
+    else:
+        print(f"== serve: {models[-1].name} on port {PORT}", flush=True)
+        log = open(OUT / "llama-server.log", "w", encoding="utf-8")
+        proc = subprocess.Popen([server, "-m", str(models[-1]), "--jinja", "--port", str(PORT), "-ngl", "99",
+                                 "-c", "8192"], cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+        try:
+            for _ in range(120):
+                if answers(f"http://127.0.0.1:{PORT}/v1/models"):
+                    break
+                time.sleep(1)
+            trained = ["-c", toml("trained", {"provider": "openai", "openai_url": f"http://localhost:{PORT}/v1"})]
+            scores.append(("trained (llama-server)", run("score-trained", ["tools/evaluate.py", *config, *trained])))  # 6
+            report += ["## 7. The trained model playing alone (guidance goals, from each milestone checkpoint)", ""]
+            from games.pokemon_red.story import LATER  # past the story the teacher knows: nothing to test
+            beyond = ["".join(c for c in "-".join(what.lower().split()[:4]) if c.isalnum() or c in "-_")
+                      for _, what in LATER]  # as checkpoints.py names them (save names keep only these)
+            checkpoints = [ROOT / args.save] + sorted(c for c in (ROOT / "logs").glob(f"{Path(args.save).stem}-m*.state")
+                                                      if not any(b[:12] in c.stem for b in beyond))
+            for checkpoint in checkpoints:  # 7
+                text = run(f"play-{checkpoint.stem[:40]}", ["tools/checkpoints.py", str(checkpoint.relative_to(ROOT)),
+                                                             *config, *trained, "--guidance", "goals", "--speed", "3",
+                                                             "--minutes", str(args.play_minutes)])
+                result = [line for line in text.splitlines() if "got past" in line or "stuck on" in line]
+                off = len(re.findall(r"the teacher would have chosen", text))
+                report.append(f"- {result[-1] if result else 'no result (see the log)'}; {off} decisions unlike the teacher's")
+            report.append("")
+        finally:
+            proc.terminate()
+            log.close()
+
+    report += ["## 3 and 6. Scores on the kept-out decisions (agreement with the teacher)", ""]
+    for name, text in scores:
+        line = next((l for l in text.splitlines() if "like the teacher," in l), text.strip()[-300:])
+        report.append(f"- {name}: {line}")
+        wrong = text.split("Where it chose differently (up to 10):")
+        if len(wrong) > 1:
+            report += ["", "```", wrong[1].strip()[:1500], "```"]
+    report += ["", f"Round took {(time.monotonic() - started) / 3600:.1f} h. Every step's output: {OUT}/*.log"]
+    (OUT / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+    print("\n".join(report))
+
+
+if __name__ == "__main__":
+    main()
