@@ -17,7 +17,8 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   uses this for text and scenes, which the owner's 9b left on screen for minutes.
 - Input: `<goal>` (the streamer's `!goal`, else the objective), `<done_so_far>` (`Engine.progress`
   via `_progress`: runs of the same step and the same kind of ending counted, "walk_down 8 times:
-  now at x 17, y 10; then walk_left once: …", the last 12; reset when the goal changes),
+  now at x 17, y 10; then walk_left once: …", the last 12; reset when the goal changes, and so is
+  `<previous_summary>`, which the 9b otherwise copied into the new goal),
   `<previous_summary>`, `<status>` (`state`, then "Running X." or "Last skill: X: how it ended."
   once, "Steps still waiting: …", a stuck note, and "Steps you can take now: a; b; …" from
   `options`), and `<chat>` (repeats collapsed to `37x up`, above 300 distinct lines an even sample).

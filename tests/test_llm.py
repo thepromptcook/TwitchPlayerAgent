@@ -83,6 +83,17 @@ def test_previous_summary_is_passed_on():
     assert "heading to the gym" in client.calls[1]["messages"][0]["content"]
 
 
+def test_a_new_goal_starts_without_the_old_summary():
+    """After "!goal walk down" the owner's 9b copied the story's plan from the previous summary."""
+    e = Engine(make_cfg(ai={"enabled": True}))
+    client = FakeClient({"summary": "walking down", "steps": ["down"]})
+    e.planner = Planner(e.cfg, client)
+    e.planner.previous, e.working_on = "Still to do: go_to a Poké Ball", "the story"
+    e.set_goal("walk down")
+    asyncio.run(e._decide(LogBackend()))
+    assert "Poké Ball" not in client.calls[0]["messages"][0]["content"]
+
+
 def test_engine_in_ai_mode():
     e = Engine(ai_cfg())
     assert e.mode is Mode.AI

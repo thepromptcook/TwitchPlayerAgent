@@ -291,6 +291,7 @@ class Engine:
         goal = self.goal or view.objective
         if goal != self.working_on:  # a new goal, or the story moved on: count afresh
             self.working_on, self.progress = goal, []
+            self.planner.previous = ""  # the 9b kept doing the story's steps after "!goal walk down"
         idle = not (self.queue or self.pressing)
         if len(view.options) == 1 and idle and not self.planner.buffer:  # nothing to choose: no model call
             log.info("AUTO: %s", view.options[0])
