@@ -16,7 +16,7 @@ beside it).
 5. Serve: llama-server (winget install llama.cpp) with the new model on port 8081.
 6. Trained score: tools/evaluate.py on the kept-out decisions.
 7. Play: the trained model from every milestone checkpoint, guidance "goals" (no suggested steps),
-   3x speed, --play-minutes each: did it get past the milestone on its own?
+   4x speed, --play-minutes each: did it get past the milestone on its own?
 8. Report: logs/autopilot/report.md (and logs/checkpoints.csv keeps every replay's row).
 """
 
@@ -99,7 +99,8 @@ def main() -> None:
     scores = []
     ollama = config and answers("http://localhost:11434/api/tags")
     if ollama:  # 3
-        text = run("score-untrained", ["tools/evaluate.py", *config, "-c", toml("untrained", {"provider": "ollama"})])
+        text = run("score-untrained", ["tools/evaluate.py", *config, "-c", toml("untrained", {"provider": "ollama"}),
+                                       "--limit", "40"])  # a baseline: 40 are enough to compare
         scores.append(("untrained (Ollama, config.toml's model)", text))
         try:  # unload it: training needs the GPU
             from twitchplayeragent.config import load_config
@@ -146,7 +147,7 @@ def main() -> None:
                                                       if not any(b[:12] in c.stem for b in beyond))
             for checkpoint in checkpoints:  # 7
                 text = run(f"play-{checkpoint.stem[:40]}", ["tools/checkpoints.py", str(checkpoint.relative_to(ROOT)),
-                                                             *config, *trained, "--guidance", "goals", "--speed", "3",
+                                                             *config, *trained, "--guidance", "goals", "--speed", "4",
                                                              "--minutes", str(args.play_minutes)])
                 result = [line for line in text.splitlines() if "got past" in line or "stuck on" in line]
                 off = len(re.findall(r"the teacher would have chosen", text))
