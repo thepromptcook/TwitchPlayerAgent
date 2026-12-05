@@ -5,7 +5,8 @@
 
 Every recorded decision becomes one chat example: the run's system prompt, the screen (when one
 was recorded) and the text the model read, and the answer to learn. By default the answer is the
-game's own suggestion where there was one ([ai] guidance = "steps"): the planner the model is
+game's own suggestion where there was one (decisions recorded before suggestions were are left
+out; --as-played keeps everything): the planner the model is
 meant to replace is the teacher, so the 9b's detours don't get learned. Elsewhere (questions,
 battles, chat) it's the model's own answer. The format is the common "messages" one, with
 images as paths, which Unsloth and similar fine-tuning tools read. Repeats (the same input and
@@ -27,6 +28,8 @@ def examples(recorded: Path, as_played: bool = False):
             system = entry["system"]
             continue
         answer = entry["answer"]
+        if not as_played and "suggested" not in entry:  # recorded before the teacher's step was: no label
+            continue
         if not as_played and entry.get("suggested"):
             answer = {"summary": answer["summary"], "steps": entry["suggested"]}
         same = (entry["read"].split("<chat>")[0], tuple(answer["steps"]))
