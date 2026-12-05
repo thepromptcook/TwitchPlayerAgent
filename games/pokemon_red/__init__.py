@@ -56,7 +56,7 @@ def after(game) -> str:
     return play_through(game) or (f"asks: {screen_text(game)}" if choice_up(game) else "nothing happened")
 
 
-def keep_going(game, attempt) -> str:
+def keep_going(game, attempt, weak_stops: bool = True) -> str:
     """Runs a walk (`attempt()` says how it ended) again after each interruption is played through.
     Stops when it's done, at a question or a menu, when the lead is weak, after a blackout, or when
     the same interruption comes back at the same spot (Oak won't let you leave without a Pokémon)."""
@@ -73,7 +73,7 @@ def keep_going(game, attempt) -> str:
         if fought and game.memory(MAP) != here[0]:  # only losing moves you during a battle
             return f"blacked out and woke up in {map_name(game.memory(MAP))}"
         team = party(game)
-        if fought and team and battle.weak(team[0], game.rom):
+        if weak_stops and fought and team and battle.weak(team[0], game.rom):
             return f"stopped after a battle: {team[0].told()}: heal"
         again = (*here, happened[-40:])  # the same text at the same spot: Oak calling you back
         if not fought and "battle" not in happened and again in seen:
@@ -127,7 +127,7 @@ def heal(game):
     went, goal = "no Pokémon Center I can get to", here
     for goal in ([here] if healer(map_name(here)) else world.nearest(game, healer)[:3]):
         if game.memory(MAP) != goal:  # the closest may be cut off by people (Mt. Moon's fossils): the next
-            went = keep_going(game, lambda: world.travel(game, goal))
+            went = keep_going(game, lambda: world.travel(game, goal), weak_stops=False)  # weak: that's why
         if game.memory(MAP) == goal:
             break
     else:
@@ -135,7 +135,7 @@ def heal(game):
     who = HEALERS.get(map_name(goal), "the nurse")
     if who not in places(game):
         return f"{who} isn't here"
-    walked = keep_going(game, lambda: world.go_next_to(game, places(game)[who]))
+    walked = keep_going(game, lambda: world.go_next_to(game, places(game)[who]), weak_stops=False)
     if walked:
         return walked
     game.press("a")
