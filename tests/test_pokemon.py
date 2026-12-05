@@ -57,7 +57,7 @@ def test_travel_plays_through_a_wild_battle_and_carries_on():
     kanto.stops[(12, 9, 17)] = "wild"  # in Route 1's south half
     fought = []
 
-    def play(game):
+    def play(game, wild="run"):
         fought.append(1)
         kanto.ram[0xD057] = 0
         return "the battle is over"

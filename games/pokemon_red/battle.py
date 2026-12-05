@@ -119,14 +119,15 @@ def weak(mon, rom: bytes) -> bool:
     return mon.hp * 3 < mon.max_hp or not any(pp and data.get(move, (1,))[0] for move, pp in mon.moves)
 
 
-def play(game) -> str:
-    """A battle that came up on the way: run from a wild one when the lead is weak, else fight."""
+def play(game, wild: str = "run") -> str:
+    """A battle that came up: a trainer's is fought; a wild one is run from on the way somewhere
+    ("run": fighting every Zubat in Mt. Moon sent the owner's Ivysaur back to heal again and again)
+    and fought when training ("fight") unless the lead is weak."""
     if in_battle(game) == 1:
         team = party(game)
-        if team and weak(team[0], game.rom):
-            ran = run_away(game)
-            if ran == "got away":
-                return f"ran from a wild Pokémon ({team[0].name} is weak)"
+        if wild == "run" or team and weak(team[0], game.rom):
+            if run_away(game) == "got away":
+                return "ran from a wild Pokémon"
     return fight(game)
 
 

@@ -35,13 +35,13 @@ def choice_up(game) -> bool:
     return question(rows) or cursor(rows) is not None and "▼" not in screen_text(game)
 
 
-def play_through(game) -> str:
+def play_through(game, wild: str = "run") -> str:
     """Reads text, waits out scenes and plays battles until you can walk again, or a question or a
     menu needs a choice. Says what happened ("" when nothing did)."""
     said = []
     for _ in range(12):
         if in_battle(game):
-            said.append(battle.play(game))
+            said.append(battle.play(game, wild))
         elif (text_up(game) or scene(game)) and not choice_up(game):
             said.append(read_text(game))
         else:
@@ -163,7 +163,7 @@ def train(game):
     for turn in range(200):
         if in_battle(game) or text_up(game) or scene(game):
             fought, was = in_battle(game), game.memory(MAP)
-            happened = play_through(game)
+            happened = play_through(game, wild="fight")  # training: wild ones are the point
             lead = party(game)[0]
             if fought and game.memory(MAP) != was:
                 return f"blacked out and woke up in {map_name(game.memory(MAP))}"
