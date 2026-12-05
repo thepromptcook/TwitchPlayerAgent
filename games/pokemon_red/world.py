@@ -373,7 +373,8 @@ def run(game, direction: str, tiles: int) -> int:
     """Walks a straight stretch holding the direction, as a player does (tapping stops on every
     tile): released once the player is a tile short, since a step under way finishes by itself.
     Ends early at a battle, text or a bump. How many tiles it moved."""
-    if tiles < 2:
+    speed = getattr(game.backend, "speed", 1)
+    if tiles < 2 or not 1 <= speed <= 4:  # far above real time, letting go a tile early comes too late
         return int(step(game, direction))
     if facing(game) != direction:  # a tap first only turns
         game.press(direction)

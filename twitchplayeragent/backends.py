@@ -178,6 +178,7 @@ class PyBoyBackend(Backend):
         self._rom: bytes | None = None
         self._held: set[str] = set()  # buttons a skill holds down (walking a straight stretch)
         self.frames = 0  # frames run: skills wait in game time with it (Game.wait)
+        self.speed = cfg.speed  # emulation speed, 0 = as fast as it goes
 
     def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
         self._held = {b for b, amount in buttons.items() if amount}  # applied on the next frame
