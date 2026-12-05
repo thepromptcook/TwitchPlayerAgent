@@ -39,12 +39,14 @@ RESULTS = Path("logs/checkpoints.csv")
 
 
 def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, milestones: int = 1,
-           teacher: bool = False, show: bool = False, save_milestones: bool = False) -> tuple[str, str, float]:
+           teacher: bool = False, show: bool = False, save_milestones: bool = False,
+           guidance: str = "") -> tuple[str, str, float]:
     """(milestone at the start, milestone at the end, minutes taken) for one checkpoint."""
     cfg = load_config(configs)
     cfg.ai.enabled, cfg.overlay.enabled = True, False
     if teacher:
         cfg.ai.provider = "teacher"
+    cfg.ai.guidance = guidance or cfg.ai.guidance
     p = cfg.backend.pyboy
     p.window, p.speed, p.state_file = ("SDL2" if show else "null"), speed, "logs/checkpoint-run.state"
     Path(p.state_file).parent.mkdir(exist_ok=True)
@@ -101,6 +103,8 @@ def main() -> None:
     p.add_argument("--milestones", type=int, default=1, help="stop after passing this many milestones")
     p.add_argument("--teacher", action="store_true", help="no model: play the game's own suggested steps")
     p.add_argument("--show", action="store_true", help="open the game window (slower at --speed 0)")
+    p.add_argument("--guidance", choices=["steps", "goals", "none"],
+                   help="what the model reads (default: your config); with --teacher, what gets recorded")
     p.add_argument("--save-milestones", action="store_true",
                    help="keep a checkpoint each time a milestone is reached (logs/<checkpoint>-m<n>-....state)")
     args = p.parse_args()
@@ -108,12 +112,13 @@ def main() -> None:
     cfg = load_config(configs)
     if args.teacher:
         cfg.ai.provider = "teacher"
+    cfg.ai.guidance = args.guidance or cfg.ai.guidance
     problem = unavailable(cfg)
     if problem:
         raise SystemExit(f"The AI can't run: {problem}")
     new, listener = not RESULTS.is_file(), setup_logging(False)
     for checkpoint in args.checkpoints:
-        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher, args.show, args.save_milestones)
+        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher, args.show, args.save_milestones, args.guidance or "")
         got_past = bool(start and end and end != start)
         print(f"{checkpoint.name}: {'got past' if got_past else 'stuck on'} \"{start}\" in {took:.1f} min"
               + (f" (now: {end})" if got_past else ""))
