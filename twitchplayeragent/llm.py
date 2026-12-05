@@ -307,8 +307,10 @@ class Planner:
             "messages": [{"role": "system", "content": self.system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": TOOL_NAME, "strict": True, "schema": schema}},
             "temperature": 0.3, "max_tokens": 200,
+            "chat_template_kwargs": {"enable_thinking": False},  # Qwen: thinking ate the tokens, the answer came back empty
         }, timeout=max(60, self.cfg.ai.window_seconds * 3))
-        text = (reply.get("choices") or [{}])[0].get("message", {}).get("content", "")
+        message = (reply.get("choices") or [{}])[0].get("message", {})
+        text = message.get("content") or message.get("reasoning_content") or ""
         try:
             return json.loads(text)
         except json.JSONDecodeError:
