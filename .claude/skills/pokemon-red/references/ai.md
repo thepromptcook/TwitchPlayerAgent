@@ -1,75 +1,86 @@
 # Pokémon Red in AI mode (`games/pokemon_red/`)
 
 ## How a turn works
-- No `!goal`: the goal is `objective(game)`, the first step of `story.STORY` whose event flag
-  isn't set (pret/pokered `constants/event_constants.asm`, flags at `D747`). The model can't
-  answer `done` for it (not in its enum); the game says when a step is done. A `!goal` overrides
-  it and can be finished with `done`.
-- `options(game)` is the only list the model may pick from (the call's schema enum): in a battle
-  `fight`, `run_away`, `advance_text`, `a`, `b`; at a question `answer yes/no`; in a menu `a`,
-  `b`, `up`, `down`; other text or a scene only `advance_text`, which the engine runs without the
-  model (it presses A through text and waits out scenes: `JoyIgnore` `CD6B`, or `wd730` `D730`
-  bits 0/5/7, until you can walk); otherwise `travel_to` the step's places and the maps one can
-  walk to, `go_to` people and signs here, `talk`, `heal`, `train`, `walk <way>`, `a`, `b`, `start`.
-- `state(game)`: place and position, the battle (both sides, our moves and PP, their types and HP
-  %) or the screen's text, the ways out one can walk to, the nearest people and signs with plain
-  directions, team, bag, money, badges. `[ai] screenshots` is off by default: the status says it.
+- **The model picks, the code plays.** Every skill plays what comes up on the way: `play_through`
+  reads text, waits out scenes and plays battles (`battle.play`: run from a wild one when the lead
+  is weak, else fight) until you can walk, or a yes/no question or a menu needs a choice.
+  `keep_going` reruns a walk after each interruption and ends it at a question or menu, a weak
+  lead, a blackout (the map changes during a battle), or text that stops you twice at the same
+  spot (Oak won't let you leave his lab without a Pokémon).
+- Skills: `travel_to <place>`, `talk_to <someone>` (walks next to them, faces them, presses A,
+  plays what follows: a gym leader's battle), `answer yes|no`, `heal` (nearest Pokémon Center's
+  nurse, or Mom in Red's House 1F), `train` (tall grass, or anywhere in a cave, until a level or
+  weak), `walk <way> [all the way]`, `fight`, `run_away`, `advance_text`, `fast_options`.
+- No `!goal`: the goal is `objective(game)` = `story.next_step(game)`, worked out from the save
+  each turn: event flags (`D747`, pret/pokered `constants/event_constants.asm`), the team, the map
+  and the bag. It names one step and the skill steps that do it; `options` lists those first. The
+  model can't answer `done` for it. A `!goal` overrides it and can be finished with `done`.
+- `options(game)` is the only list the model may pick from. One option is taken by the engine
+  without a model call (`AUTO:`): text or a scene → `advance_text`; a trainer battle → `fight`; a
+  menu → `b` (close it); the game's options not fast yet → `fast_options` (pokes `wOptions` `D355`
+  = `$C1`: fast text, no battle animations, battle style set). A wild battle offers `fight` and
+  `run_away`, a question `answer yes`/`answer no`. Free to walk: the story's steps, `travel_to`
+  each way out, `talk_to` everyone and every sign here, `heal`, `train` (where wild Pokémon are
+  in reach), `walk`.
+- `state(game)`: place and position, the battle or the screen's text, the ways out, the nearest
+  people and signs with plain directions, team, bag, money, badges. No screenshots.
+
+## The story to Misty (`story.py`)
+Followed Oak (`$00`) → starter (`$22`): Bulbasaur, the ball at x 8, y 3 (text 4 on the cartridge;
+x 7 is Squirtle, x 6 Charmander); grass beats Brock and Misty → rival in the lab (`$23`) → heal
+when the lead is under half HP or out of PP for hitting moves → Oak's Parcel at Viridian Mart
+(`$39`) → Pokédex from Oak at x 5, y 2 (`$25`) → each leader in `GYMS` (Brock `$77`, Misty `$BF`):
+- target level = their ace's level (Onix 14, Starmie 21) with a move that's super effective on it,
+  five more without one (recomputed each turn: Bulbasaur learns Vine Whip at 13);
+- far behind (more than 5 short) before setting out: train `on_the_way` (Viridian Forest, Route
+  3); short once in the town: train `near` it (Viridian Forest, Route 4's east part);
+- in the town: heal to full HP, and PP when the super effective moves have under 5, then the gym,
+  then `talk_to` the leader;
+- Mt. Moon B2F: the two fossils stand in the only way through (checked on the cartridge); taking
+  one (`talk_to a fossil`, `answer yes`) makes the nerd take the other and opens it. The nerd
+  battles you at x 13, y 8 first.
+After Misty: guidance only (`LATER`), no Cut or Surf skills yet.
 
 ## Modules
-- `ram.py` (wram.asm, checked against an address-commented copy): map `D35E`, y/x `D361`/`D362`,
-  last map `D365`, tileset `D367`, height/width in blocks `D368`/`D369`, connections `D370` (bits
-  N8 S4 W2 E1; each 11-byte header starts with its map at `D371`/`D37C`/`D387`/`D392`), warps
-  `D3AE`/`D3AF` (y, x, warp, map; `FF` = back outside), signs `D4B0`/`D4B1`, sprites: count
-  `D4E1`, picture `C100`+16n, y/x `C204`/`C205`+16n minus 4, hidden ones via missable list `D5CE`
-  and flags `D5A6`; screen buffer `C3A0` (20x18 tiles), map blocks with a 3-block border `C6E8`
-  (stride width+6); tileset bank/layouts/walkable list/talk-over/grass `D52B`/`D52C`/`D530`/
-  `D532`/`D535`; buttons a scene ignores `CD6B`; battle `D057`, `wBattleMon` `D014` and
-  `wEnemyMon` `CFE5` (battle_struct: HP +1, types +5/+6, moves +8, level +14, max HP +15, PP +25);
-  party `D163`/`D16B` (44 bytes: moves +8, PP +29, level +33, max HP +34), names `D2B5`; facing
-  `C109`; bag `D31D`/`D31E`; money `D347` (BCD); badges `D356`. Text is up when the screen holds
-  tiles `$79`+ (box borders, letters); map tiles are `$00`-`$5F`. `wFontLoaded` isn't used: a
-  stuck flag would freeze the AI in text mode.
-- `world.py`: map headers from the cartridge (pointers `$01AE`, banks `$C23D`; checked: Pallet
-  Town must be 10x9 blocks with Route 1 north), tileset headers `$C7BE` (12 bytes; checked: the
-  overworld's grass tile is `$52`). Walls: a step is open when the bottom-left tile of its 2x2 is
-  in the tileset's walkable list (as the game checks); ledges (`LEDGES`, overworld only) are one
-  way down. `Grid` reads the current map from memory, border included (the next map's strip is
-  there, so a path can cross an edge); `MapWalls` reads any map from the cartridge. Routes
-  (`route`) go over (map, arrival) nodes and only take exits reachable from where you arrive:
-  Route 2's halves meet only through Viridian Forest. An edge crossing lands where
-  `CheckMapConnections` puts you (`arrive`: north/south y = the connection's y alignment, x += its x
-  alignment; west/east the other way): taking the whole far edge skipped Mt. Moon via Route 4. Walking re-plans every step around people
-  and learns a move that bumps (cave tile pairs aren't modelled). `through` handles doormats
-  (push toward the edge) and arriving on a warp (step off and back on).
-- `menus.py`: options are found by their words on screen and the cursor `▶` moved next to them;
-  `advance_text` presses A until the text is gone, stopping at YES/NO (or answering it).
-- `battle.py`: the move list is recognized by `TYPE/`; the strongest move is power x type chart
-  (Gen 1, in `data.py`) x same-type bonus, from the cartridge's move table `$38000` (checked:
-  POUND first). Questions: next Pokémon yes, switch no, forget a move no, nickname no.
-- `story.py`: the steps with their flags (`got_starter` $22, `battled_rival_in_oaks_lab` $23,
-  `got_oaks_parcel` $39, `got_pokedex` $25, `beat_brock` $77, `beat_misty` $BF, ...) and the
-  places each offers. Detailed through Misty; later steps are guidance only (no Cut or Surf yet).
-- `data.py`: map, move, species, item and sprite names; `LEADERS` in `ram.py` names gym leaders.
+- `ram.py` (wram.asm): map `D35E`, y/x `D361`/`D362`, last map `D365`, tileset `D367`, size in
+  blocks `D368`/`D369`, connections `D370` (maps at `D371`/`D37C`/`D387`/`D392`), warps
+  `D3AE`/`D3AF`, signs `D4B0`/`D4B1`, sprites: count `D4E1`, picture `C100`+16n, y/x `C204`/`C205`
+  +16n minus 4, hidden ones via `D5CE`/`D5A6`; screen `C3A0` (20x18), map blocks `C6E8` (3-block
+  border); tileset `D52B`/`D52C`/`D530`/`D532`/`D535`; scenes `CD6B` (JoyIgnore) or `D730` bits
+  0/5/7; battle `D057` (1 wild, 2 trainer, `$FF` lost), `D014`/`CFE5` battle structs; party
+  `D163`/`D16B` (44 bytes), names `D2B5`; facing `C109`; bag `D31D`; money `D347`; badges `D356`;
+  options `D355`; wild Pokémon here `D887` (wGrassRate). Text is up when the screen holds tiles
+  `$79`+; map tiles are `$00`-`$5F`.
+- `world.py`: map headers (`$01AE`, banks `$C23D`; self-check: Pallet Town 10x9 with Route 1
+  north), tileset headers `$C7BE` (self-check: grass `$52`). A step is open when the bottom-left
+  tile of its 2x2 is walkable; ledges are one way. `Grid` reads the current map from memory,
+  `MapWalls` any map from the cartridge. `route` goes over (map, arrival) nodes, taking only exits
+  reachable from the arrival; an edge lands where `CheckMapConnections` puts you (`arrive`).
+  Walking re-plans every step around people; `wild_cells` is the grass (or cave floor) in reach.
+- `menus.py`: options found by their words on screen, the cursor `▶` moved next to them;
+  `advance_text` presses A through text and waits out scenes, answers nickname questions no.
+- `battle.py`: the move list is recognized by `TYPE/`; strongest move = power × type chart × same
+  type bonus from the move table `$38000` (self-check: POUND). Runs from a wild battle when weak.
 
 ## Checking it
-- Checked on the owner's real cartridge (no emulator; a script over the ROM bytes): the map
-  headers, tileset table and move table self-checks pass; walls drawn for Pallet Town, Red's
-  house and Oak's lab match the game; routes Viridian→Pewter go through Viridian Forest, Pewter→
-  Cerulean through Mt. Moon, Cerulean→Vermilion through the Underground Path; every gym leader's
-  sprite matches `LEADERS`. Memory addresses are from wram.asm, not yet seen on a running game.
-- `tests/pokemon_world.py` is a tiny Kanto: a cartridge laid out where Red keeps things and
-  memory that moves the player like the game. `tests/test_pokemon.py` walks Red's house to
-  Viridian City through a gate, goes to Oak, fights with the best move, and runs the engine on
-  the story. It checks the logic, not the addresses.
-- On the owner's PC: `logs/last-run.log` has every decision's input and answer (DEBUG); `!look`
-  logs the status, the options and a map of the walls around the player (`@` you, `P` people,
-  `D` doors, `,` grass, `#` walls); `!save name` writes `saves/name.state` to test from again
-  (`[backend.pyboy] state_file`). The first thing to check on a new build is a `!look` in a known
-  spot against the screen.
+- On the owner's cartridge (a script over the ROM in the device VM, no emulator): self-checks
+  pass; routes Oak's Lab → Viridian Mart → Pewter Gym → Cerulean Gym exist; with every person
+  standing where the cartridge puts them, only Mt. Moon B2F is blocked (the fossils); Brock and
+  Misty can be walked up to; Viridian Forest, Route 2, Route 3, Route 4's east part and Route 24
+  have reachable grass, Route 4's west part has none.
+- On a real game's memory without an emulator: a PyBoy save state holds the 8 KB of WRAM
+  (`C000`-`DFFF`) as one block (offset `0x1EDC2` in the owner's: find it by the map number at
+  `D35E` and the map's size at `D368`/`D369`). A backend that reads it (and the ROM below `$8000`)
+  runs `state`, `objective`, `options` and `look` on the save: in the owner's Oak's Lab save the
+  position, people, walls, the text on screen, flags, options and money all came out right.
+- `tests/pokemon_world.py` is a tiny Kanto (memory that moves the player like the game, wild
+  battles and Oak calling you back on chosen steps); `tests/test_pokemon.py` checks routes,
+  talking, playing through, the story's steps and the engine on it. Logic, not addresses.
+- On the owner's PC: `logs/last-run.log` (every decision's input and answer), `!look` (status,
+  options, a map of the walls around the player), `!save name` (`saves/name.state`).
 
-## The owner's local tests (qwen3.5:9b, before this design)
-Single taps only turned the player; it misread doors from the picture; it ignored skills listed
-after commands; it lost count across decisions ("walk down 8" walked 9); a plan 3 s in replaced
-the rest; it stopped 5 tiles short of Oak, who was off the top of the screen; it went to a girl
-for "go all the way left"; it chose a Pokédex 9 times when Oak wasn't there yet (he's hidden
-until he walks you to the lab). Thinking (`effort` medium) took ~50 s a decision: too slow.
+## The owner's runs with qwen3.5:9b
+Before this design it misread the screen, lost count, picked from too many options and repeated
+failing steps. On the real game so far: Oak's Pallet Town scene, `go_to` to a Poké Ball, a yes/no
+question and step-counted walking worked; an answer computed for the story landed after a new
+`!goal` (now dropped); it stopped answering while text was up (now AUTO). A decision takes ~3.5 s.

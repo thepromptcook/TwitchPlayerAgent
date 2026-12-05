@@ -79,9 +79,12 @@ game's state and chat, commands like `up` or plain English like "go heal at the 
 and picks the next steps: commands, or the game's **skills**, routines that play on their own like
 walking to a town or fighting a battle. The overlay shows what it's doing.
 
-In Pokémon it plays the story by itself: it reads the game's memory and cartridge (where it is,
-the walls, who's around, the text on screen, the battle, the story's progress), gets a short list
-of steps that fit the moment, and its skills walk, talk and fight. Give it something else with
+In Pokémon it plays the story by itself, up to Misty so far: it reads the game's memory and
+cartridge (where it is, the walls, who's around, the text on screen, the battle, the story's
+progress), works out the next step (pick Bulbasaur, heal, train to the level the next gym needs,
+take a fossil in Mt. Moon...), and its skills walk, talk and fight, playing every battle and text
+on the way. Text, cutscenes and trainer battles never wait for the model. It switches the game's
+own options to fast text and no battle animations. Give it something else with
 `!goal beat the first gym` (you and your mods; `!goal` alone goes back to the story).
 
 - **`"ollama"`** (free, on your own GPU): install [Ollama](https://ollama.com), then

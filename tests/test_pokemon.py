@@ -40,14 +40,41 @@ def test_travel_walks_to_another_town_through_doors_edges_and_the_gate():
     assert len(went) < 80  # no wandering: a planned path, not bumping around
 
 
-def test_go_to_walks_next_to_someone_and_faces_them():
+def test_talk_to_walks_next_to_someone_faces_them_and_talks():
     kanto = Kanto(40, 5, 10, last=0)
     game = game_in(kanto)
     assert "Professor Oak" in world.places(game)
-    assert run_skill(SKILLS["go_to"], game, "Professor Oak").startswith("next to Professor Oak")
-    assert (kanto.x, kanto.y, kanto.facing) == (5, 3, "up")
-    assert run_skill(SKILLS["go_to"], game, "a Poké Ball at x 7, y 3").startswith("next to a Poké Ball")
-    assert abs(kanto.x - 7) + abs(kanto.y - 3) == 1
+    run_skill(SKILLS["talk_to"], game, "Professor Oak")
+    assert (kanto.x, kanto.y, kanto.facing, kanto.pressed[-1]) == (5, 3, "up", "a")
+    run_skill(SKILLS["talk_to"], game, "a Poké Ball at x 8, y 3")
+    assert abs(kanto.x - 8) + abs(kanto.y - 3) == 1 and kanto.pressed[-1] == "a"
+
+
+def test_travel_plays_through_a_wild_battle_and_carries_on():
+    """A battle on the way used to end the walk and cost a model call; now the skill plays it."""
+    kanto = Kanto(0, 9, 3)
+    kanto.stops[(12, 9, 17)] = "wild"  # in Route 1's south half
+    fought = []
+
+    def play(game):
+        fought.append(1)
+        kanto.ram[0xD057] = 0
+        return "the battle is over"
+
+    real, POKEMON.battle.play = POKEMON.battle.play, play
+    try:
+        went = run_skill(SKILLS["travel_to"], game_in(kanto), "Viridian City")
+    finally:
+        POKEMON.battle.play = real
+    assert went.startswith("arrived in Viridian City") and "(1 battle on the way)" in went and fought == [1]
+
+
+def test_a_walk_the_game_keeps_stopping_ends_instead_of_looping():
+    """Oak calls you back each time you try to leave his lab without a Pokémon."""
+    kanto = Kanto(40, 5, 8, last=0)
+    kanto.stops[(40, 4, 10)] = kanto.stops[(40, 5, 10)] = "oak"
+    went = run_skill(SKILLS["travel_to"], game_in(kanto), "Pallet Town")
+    assert went.startswith("the game stops you here every time") and kanto.map == 40
 
 
 def test_ledges_are_one_way_down():
@@ -63,22 +90,51 @@ def test_the_ai_gets_a_short_list_that_fits_the_moment():
     kanto = Kanto(37, 4, 5)
     game = game_in(kanto)
     free = POKEMON.options(game)
-    assert "travel_to Route 1" in free and "go_to Mom" in free and "walk up all the way" in free
-    assert "fight" not in free and "answer yes" not in free
+    assert "travel_to Pallet Town" in free and "talk_to Mom" in free and "walk up all the way" in free
+    assert "fight" not in free and "a" not in free
     assert "Ways out you can walk to: Pallet Town. Here: Mom (2 up)." in POKEMON.state(game)
-    kanto.ram[0xD057] = 1  # a wild battle
-    assert POKEMON.options(game) == ["fight", "run_away", "advance_text", "a", "b"]
+    kanto.ram[0xD057] = 1  # a wild battle: run or fight
+    assert POKEMON.options(game) == ["fight", "run_away"]
+    kanto.ram[0xD057] = 2  # a trainer's: one option, which the engine takes without asking
+    assert POKEMON.options(game) == ["fight"]
     kanto.ram[0xD057], kanto.ram[0xC3A0 + 20 * 14 + 1] = 0, 0x80  # an "A" in a text box
-    assert POKEMON.options(game)[0] == "advance_text"
+    assert POKEMON.options(game) == ["advance_text"]
+    kanto.ram[0xC3A0 + 20 * 14 + 1], kanto.ram[0xD355] = 0, 0x03  # the game's default options
+    assert POKEMON.options(game) == ["fast_options"]
+    run_skill(SKILLS["fast_options"], game)
+    assert kanto.ram[0xD355] == 0xC1
 
 
-def test_the_story_comes_from_the_games_own_flags():
-    kanto = Kanto()
+def give_team(kanto, level=6, hp=20, max_hp=20, moves=((33, 35),)):
+    """A Bulbasaur (grass, poison) at the head of the party."""
+    at = 0xD16B
+    kanto.ram.update({0xD163: 1, at: 0x99, at + 1: hp >> 8, at + 2: hp & 0xFF, at + 5: 22, at + 6: 3,
+                      at + 33: level, at + 34: max_hp >> 8, at + 35: max_hp & 0xFF})
+    for j, (move, pp) in enumerate(moves):
+        kanto.ram[at + 8 + j], kanto.ram[at + 29 + j] = move, pp
+
+
+def test_the_story_works_out_the_next_step_from_the_save():
+    kanto = Kanto(0, 9, 10)
     game = game_in(kanto)
-    assert POKEMON.objective(game).startswith("Head north out of Pallet Town")
+    step = POKEMON.story.next_step
+    assert step(game)[1] == ["travel_to Route 1"]
     kanto.ram[0xD747] = 1  # followed Oak into his lab
-    assert POKEMON.objective(game).startswith("Choose your first Pokémon")
-    assert "travel_to Oak's Lab" in POKEMON.options(game)  # the step's places are offered
+    assert step(game)[1] == ["travel_to Oak's Lab"]
+    assert POKEMON.options(game)[0] == "travel_to Oak's Lab"  # the story's step comes first
+    kanto.map, kanto.x, kanto.y = 40, 5, 6
+    assert step(game)[1] == ["talk_to a Poké Ball at x 8, y 3", "answer yes"]  # Bulbasaur
+    kanto.ram[0xD747 + 0x22 // 8] = 0b1100  # got a starter, battled the rival
+    give_team(kanto, hp=5)
+    assert step(game) == ("Heal your team first: BULBASAUR has 5/20 HP.", ["heal"])
+    give_team(kanto)
+    assert step(game)[1] == ["travel_to Viridian Mart"]
+    for event in (0x39, 0x25):  # the parcel, the Pokédex
+        address = 0xD747 + event // 8
+        kanto.ram[address] = kanto.ram.get(address, 0) | 1 << event % 8
+    assert step(game)[1] == ["travel_to Viridian Forest", "train"]  # level 6, TACKLE only: needs 19 for Brock
+    give_team(kanto, level=14, moves=((33, 35), (22, 10)))  # VINE WHIP: 14 is enough
+    assert step(game)[1] == ["travel_to Pewter Gym"]
 
 
 class Screens(LogBackend):
@@ -188,7 +244,7 @@ def test_the_story_drives_the_ai_and_it_cant_call_it_done():
     sent = client.calls[0]
     enum = sent["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"]
     assert "travel_to Route 1" in enum and "done" not in enum and "fight" not in enum
-    assert "<goal>Head north out of Pallet Town" in sent["messages"][0]["content"]
+    assert "<goal>Walk north out of Pallet Town" in sent["messages"][0]["content"]
     assert kanto.map == 12  # it walked there
 
 

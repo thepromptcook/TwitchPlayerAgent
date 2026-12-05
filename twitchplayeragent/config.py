@@ -24,9 +24,8 @@ class GameConfig:
     buttons: list[str] = field(default_factory=lambda: ["a", "b", "up", "down", "left", "right", "start"])
     ai_notes: str = (
         "Pokémon Red on a Game Boy. The skills walk, talk and fight by themselves from what the game's "
-        "memory says, so use them: travel_to a place, go_to someone and talk, fight, heal, train. "
-        "Single presses are for menus: a confirms, b goes back, start opens the menu. Chat may say "
-        "things like \"go to the gym\", \"use thunderbolt\" or \"run away\"."
+        "memory says, and play the battles and text that come up on the way: travel_to a place, talk_to "
+        "someone, answer a question, heal, train. Chat may say things like \"go to the gym\" or \"run away\"."
     )
     commands: dict[str, dict] = field(default_factory=dict)
     skills: str = "games/pokemon_red"

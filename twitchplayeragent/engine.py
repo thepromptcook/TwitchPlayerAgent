@@ -302,9 +302,10 @@ class Engine:
         notes = [view.state, self._status()]
         if view.options:
             notes.append(f"Steps you can take now: {'; '.join(view.options)}.")
+        asked = self.goal
         decision = await self.planner.decide(goal, view.frame, " ".join(filter(None, notes)), self._progress(),
                                              view.options, can_finish=bool(self.goal), idle=idle)
-        if decision is None or not self.ai_on:  # a !mode switch may land mid-call
+        if decision is None or not self.ai_on or self.goal != asked:  # !mode or !goal landed mid-call
             return
         if decision[1] and view.state:  # the same choice from the same spot: the game won't have it
             self.choices = [*self.choices[-2:], (decision[1][0], view.state)]
@@ -376,7 +377,7 @@ class Engine:
                 self.goal, self.progress = "", []
                 continue
             self.pressing, ended = True, ""
-            name, _, target = step.partition(" ")  # a skill with a target: "go_to Professor Oak"
+            name, _, target = step.partition(" ")  # a skill with a target: "talk_to Professor Oak"
             if name in self.skills:  # plays on its own until it ends or the planner moves on
                 self.running = step
                 self._stop_skill.clear()

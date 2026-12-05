@@ -1,11 +1,12 @@
 """Pokémon Red for AI mode: skills that walk, talk and fight from what the game's memory and
 cartridge say, and what the planner reads each turn. A small local model only picks the next step
-from a short list that fits the moment (a battle, a question, free to walk); the skills do the rest.
+from a short list that fits the moment; the skills play everything on the way (text, scenes,
+battles) and stop only when there's a choice to make or something's wrong.
 
 - ram.py: memory addresses and readers (position, people, the screen's text, team, battle, bag)
 - world.py: walls from memory and cartridge, paths, routes across maps, walking
 - menus.py, battle.py: text boxes and menus by their words; the strongest move
-- story.py: what to do next, by the game's own event flags
+- story.py: the next step, from the game's own event flags, the team and the map
 - data.py: names (maps, moves, species, items, sprites), the type chart, the font
 """
 
@@ -14,125 +15,164 @@ from __future__ import annotations
 from twitchplayeragent.agent import skill
 
 from . import battle, story, world
+from .data import MAPS
 from .menus import advance_text as read_text
 from .menus import choose, question
-from .ram import (MAP, cursor, DIRECTIONS, ENEMY_MON, BATTLE_MON, bag, badges, facing, fighter, in_battle, money, party,
-                  position, scene, screen_text, text_up, tiles)
+from .ram import (BATTLE_MON, DIRECTIONS, ENEMY_MON, FAST, MAP, OPTIONS, bag, badges, cursor, facing,
+                  fighter, in_battle, money, party, position, scene, screen_text, text_up, tiles)
 from .world import map_name, map_number, places
 
 SIDES = {"up": "north", "down": "south", "left": "west", "right": "east"}
+HEALERS = {"Red's House 1F": "Mom"}  # and every Pokémon Center's nurse
 
 
-@skill("walk to another place (a town, route, building or floor) along the ways the maps connect: it goes "
-       "around walls, through doors and across edges by itself, and stops when a battle or text comes up",
-       seconds=240)
+def choice_up(game) -> bool:
+    """A yes/no question or a menu is on screen: the model chooses."""
+    rows = tiles(game)
+    return question(rows) or cursor(rows) is not None and "▼" not in screen_text(game)
+
+
+def play_through(game) -> str:
+    """Reads text, waits out scenes and plays battles until you can walk again, or a question or a
+    menu needs a choice. Says what happened ("" when nothing did)."""
+    said = []
+    for _ in range(12):
+        if in_battle(game):
+            said.append(battle.play(game))
+        elif (text_up(game) or scene(game)) and not choice_up(game):
+            said.append(read_text(game))
+        else:
+            break
+        if said[-1].startswith(("still going", "time up")):  # something the skills don't know: stop
+            break
+    return "; ".join(s for s in said if s != "no text")
+
+
+def after(game) -> str:
+    """What talking or answering led to."""
+    return play_through(game) or (f"asks: {screen_text(game)}" if choice_up(game) else "nothing happened")
+
+
+def keep_going(game, attempt) -> str:
+    """Runs a walk (`attempt()` says how it ended) again after each interruption is played through.
+    Stops when it's done, at a question or a menu, when the lead is weak, after a blackout, or when
+    the same interruption comes back at the same spot (Oak won't let you leave without a Pokémon)."""
+    seen, battles = set(), 0
+    for _ in range(30):
+        ended = attempt()
+        if not world.interrupted(game):  # "" when a walk got there
+            return ended + (f" ({battles} {'battle' if battles == 1 else 'battles'} on the way)" if ended and battles else "")
+        here, fought = (game.memory(MAP), position(game)), in_battle(game)
+        happened = play_through(game)
+        battles += bool(fought)
+        if choice_up(game):
+            return f"stopped: {happened or screen_text(game)}"
+        if fought and game.memory(MAP) != here[0]:  # only losing moves you during a battle
+            return f"blacked out and woke up in {map_name(game.memory(MAP))}"
+        team = party(game)
+        if fought and team and battle.weak(team[0], game.rom):
+            return f"stopped after a battle: {team[0].told()}: heal"
+        if not fought and here in seen:  # text that comes back at the same spot (wild battles can)
+            return f"the game stops you here every time: {happened[-200:]}"
+        seen.add(here)
+    return "took too long"
+
+
+@skill("walk to another place (a town, route, building or floor) along the ways the maps connect, playing "
+       "every battle and text on the way", seconds=600)
 def travel_to(game, place):
     number = map_number(place)
     if number is None:
         return f"there's no place called {place}"
-    return world.travel(game, number)
+    return keep_going(game, lambda: world.travel(game, number))
 
 
-@skill("walk next to someone or something on this map and face them, around walls and people; then talk",
-       seconds=90)
-def go_to(game, target):
-    spots = places(game)
-    if target not in spots:  # "a girl at x 1, y 9" walked on: the nearest one of that name
+@skill("walk to someone or something on this map, face them and talk (or check it); battles they start "
+       "are played", seconds=300)
+def talk_to(game, target):
+    def name_now() -> str | None:  # people walk about: where they are now
+        spots = places(game)
+        if target in spots:
+            return target
         x, y = position(game)
         same = [t for t in spots if t.split(" at x ")[0] == target.split(" at x ")[0]]
-        if not same:
-            return f"{target} isn't here"
-        target = min(same, key=lambda t: abs(spots[t][0] - x) + abs(spots[t][1] - y))
-    why = world.go_next_to(game, spots[target])
-    return why or f"next to {target} and facing them: talk to speak with them"
+        return min(same, key=lambda t: abs(spots[t][0] - x) + abs(spots[t][1] - y)) if same else None
 
-
-@skill("talk to (or check) whoever or whatever you face, and read all of it; stops at a yes/no question")
-def talk(game):
+    if name_now() is None:
+        return f"{target} isn't here"
+    walked = keep_going(game, lambda: world.go_next_to(game, places(game)[name_now()]) if name_now() else "gone")
+    if walked:
+        return walked
     game.press("a")
-    game.wait(0.5)
-    return read_text(game)
+    game.wait(0.3)
+    return after(game)
 
 
-@skill("press A through the text on screen and wait out any scene until you can walk; stops at a yes/no question or a menu")
-def advance_text(game):
-    return read_text(game)
-
-
-@skill("answer the yes/no question on screen (answer yes, answer no), then read what follows")
+@skill("answer the yes/no question on screen (answer yes, answer no), then play on")
 def answer(game, choice):
     if not question(tiles(game)):
         return "no question on screen"
     choose(game, choice.strip().upper())
-    return read_text(game)
+    return after(game)
 
 
-@skill("fight this battle to its end, with the strongest move each turn", seconds=300)
-def fight(game):
-    return battle.fight(game)
-
-
-@skill("run from a wild battle (not from a trainer's)")
-def run_away(game):
-    return battle.run_away(game)
-
-
-@skill("walk to the nearest Pokémon Center and heal your team there", seconds=300)
+@skill("walk to the nearest Pokémon Center (or Mom) and heal your team", seconds=600)
 def heal(game):
+    healer = lambda name: "Pokémon Center" in name or name in HEALERS
     here = game.memory(MAP)
-    center = here if "Pokémon Center" in map_name(here) else world.nearest(game, lambda name: "Pokémon Center" in name)
-    if center is None:
+    goal = here if healer(map_name(here)) else world.nearest(game, healer)
+    if goal is None:
         return "no Pokémon Center I can get to"
-    if game.memory(MAP) != center:
-        went = world.travel(game, center)
-        if game.memory(MAP) != center:
+    if game.memory(MAP) != goal:
+        went = keep_going(game, lambda: world.travel(game, goal))
+        if game.memory(MAP) != goal:
             return went
-    nurse = places(game).get("the nurse")
-    if nurse is None:
-        return "no nurse here"
-    why = world.go_next_to(game, nurse)
-    if why:
-        return why
+    who = HEALERS.get(map_name(goal), "the nurse")
+    if who not in places(game):
+        return f"{who} isn't here"
+    walked = keep_going(game, lambda: world.go_next_to(game, places(game)[who]))
+    if walked:
+        return walked
     game.press("a")
     game.wait(0.5)
     read_text(game, answer="yes")
-    lead = party(game)[0] if party(game) else None
-    return "healed" + (f": {lead.told()}" if lead else "")
+    return "healed: " + party(game)[0].told()
 
 
-@skill("walk back and forth in the tall grass on this map, fighting wild Pokémon, until your first "
-       "Pokémon grows a level or gets low on HP", seconds=300)
+@skill("fight wild Pokémon in the tall grass here (anywhere in a cave) until your first Pokémon grows a "
+       "level or gets weak", seconds=600)
 def train(game):
     team = party(game)
     if not team:
         return "no Pokémon to train"
-    start = team[0].level
-    grid = world.Grid(game)
-    grass = {cell for cell, tile in grid.tiles.items() if tile == grid.grass and grid.inside(cell) and grid.open(cell)}
-    if not grass:
-        return "no tall grass on this map: travel_to a route with grass"
-    why = world.walk_to(game, grass)
-    for _ in range(120):
-        if in_battle(game):
-            ended = battle.fight(game)
+    field, start = world.wild_cells(game), team[0].level
+    if not field:
+        return f"no wild Pokémon to walk to in {map_name(game.memory(MAP))}: travel_to a route with tall grass"
+    walked = keep_going(game, lambda: world.walk_to(game, field))
+    if walked:
+        return f"couldn't get to the wild Pokémon: {walked}"
+    for turn in range(200):
+        if in_battle(game) or text_up(game) or scene(game):
+            fought, was = in_battle(game), game.memory(MAP)
+            happened = play_through(game)
             lead = party(game)[0]
+            if fought and game.memory(MAP) != was:
+                return f"blacked out and woke up in {map_name(game.memory(MAP))}"
             if lead.level > start:
-                return f"{lead.name} grew to level {lead.level} ({ended})"
-            if lead.hp * 3 < lead.max_hp:
-                return f"{lead.name} is low on HP ({lead.hp}/{lead.max_hp}): heal"
+                return f"{lead.name} grew to level {lead.level}"
+            if fought and battle.weak(lead, game.rom):
+                return f"{lead.told()}: heal"
+            if choice_up(game):
+                return f"stopped: {happened}"
             continue
-        if text_up(game):
-            read_text(game)
-            continue
-        here = position(game)
-        nearby = [d for d, (dx, dy) in DIRECTIONS.items() if (here[0] + dx, here[1] + dy) in grass]
+        x, y = position(game)
+        nearby = [d for d, (dx, dy) in DIRECTIONS.items() if (x + dx, y + dy) in field]
         if not nearby:
-            why = world.walk_to(game, grass)
-            if why:
-                return f"couldn't get into the grass: {why}"
+            if keep_going(game, lambda: world.walk_to(game, field)):
+                return "lost the way back to the wild Pokémon"
             continue
-        world.step(game, nearby[_ % len(nearby)])  # back and forth
-    return f"no wild Pokémon came out{': ' + why if why else ''}"
+        world.step(game, nearby[turn % len(nearby)])  # back and forth
+    return "no wild Pokémon came out"
 
 
 @skill("walk one step a way (walk up), or all the way until something blocks it (walk left all the way)")
@@ -142,8 +182,7 @@ def walk(game, how):
         return f"which way is {direction}?"
     moved, here = 0, game.memory(MAP)
     while moved < (40 if far else 1):
-        why = world.interrupted(game)
-        if why or not world.step(game, direction):
+        if world.interrupted(game) or not world.step(game, direction):
             break
         moved += 1
         if game.memory(MAP) != here:
@@ -153,37 +192,59 @@ def walk(game, how):
         "" if far or moved else ": something is in the way")
 
 
+@skill("fight this battle to its end, with the strongest move each turn", seconds=300)
+def fight(game):
+    return battle.fight(game) + (f"; {play_through(game)}" if text_up(game) or scene(game) else "")
+
+
+@skill("run from a wild battle (not from a trainer's)")
+def run_away(game):
+    return battle.run_away(game)
+
+
+@skill("press A through the text on screen and wait out any scene until you can walk; stops at a "
+       "yes/no question or a menu")
+def advance_text(game):
+    return play_through(game) or "no text"
+
+
+@skill("set the game's own options for speed: fast text, no battle animations, no switching prompt")
+def fast_options(game):
+    game.poke(OPTIONS, FAST)
+    return "fast text on, battle animations off"
+
+
 def objective(game) -> str:
     """What the story says to do next (the AI's goal when the streamer set no !goal)."""
-    return story.step(game)[0]
+    return story.next_step(game)[0]
 
 
 def options(game) -> list[str]:
-    """The steps that make sense right now, so a small model picks from a short list."""
+    """The steps that make sense now, so a small model picks from a short list. One step is taken
+    without asking it (the engine's AUTO): text, a scene, a trainer battle, a menu to close."""
     if in_battle(game):
-        return ["fight", "run_away", "advance_text", "a", "b"]
-    if text_up(game) or scene(game):  # one option: the engine runs it without asking the model
+        return ["fight"] if in_battle(game) == 2 else ["fight", "run_away"]
+    if text_up(game) or scene(game):
         rows = tiles(game)
         if question(rows):
-            return ["answer yes", "answer no", "a", "b"]
-        if cursor(rows) is not None and "▼" not in screen_text(game):  # a menu (start, a shop)
-            return ["a", "b", "up", "down"]
+            return ["answer yes", "answer no"]
+        if cursor(rows) is not None and "▼" not in screen_text(game):
+            return ["b"]  # a menu nobody needs (the start menu, a shop): close it
         return ["advance_text"]
+    if game.memory(OPTIONS) != FAST:
+        return ["fast_options"]
+    found = list(story.next_step(game)[1])
     here = game.memory(MAP)
-    targets = list(story.step(game)[1])
     try:
-        targets += [map_name(to) for _, to, _ in world.ways_out(game)]
+        found += [f"travel_to {map_name(to)}" for _, to, _ in world.ways_out(game) if to != here]
     except Exception:  # no cartridge data: walking still works
         pass
-    found = [f"travel_to {t}" for t in dict.fromkeys(targets) if map_number(t) not in (None, here)]
-    found += [f"go_to {name}" for name in places(game)] + ["talk"]
+    found += [f"talk_to {name}" for name in places(game)]
     team = party(game)
-    if any(m.hp < m.max_hp for m in team):
-        found.append("heal")
     if team:
-        found.append("train")
+        found += ["heal"] + (["train"] if world.wild_cells(game) else [])
     found += [f"walk {d}" for d in DIRECTIONS] + [f"walk {d} all the way" for d in DIRECTIONS]
-    return found + ["a", "b", "start"]
+    return list(dict.fromkeys(found))
 
 
 def state(game) -> str:
@@ -232,3 +293,6 @@ def world_relative(dx: int, dy: int) -> str:
 def look(game) -> str:
     """The streamer's !look: the walls around the player, and the screen's text."""
     return world.look(game) + f"\nScreen text: {screen_text(game) or '(none)'}"
+
+
+assert all(name in MAPS for name in HEALERS)

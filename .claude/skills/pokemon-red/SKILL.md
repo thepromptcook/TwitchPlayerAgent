@@ -39,10 +39,11 @@ The sources don't say, so these are this project's choices (keep them configurab
 ## AI mode
 The goal is a local model (the owner's qwen3.5:9b on an 8 GB laptop GPU) playing the whole game.
 The design that works for small models: **the model picks, the code plays**. `games/pokemon_red/`
-reads everything from the game's memory and cartridge (no screenshots), tells the model the
-story's next step from the game's own event flags, offers a short list of steps that fit the
-moment, and its skills do the walking, talking and fighting. Every failure in the owner's tests
-was the 9b having to see or count; each fix replaced that with facts or a skill. Details,
+reads everything from the game's memory and cartridge (no screenshots), works out the story's
+next step from the save (event flags, team, map, bag), offers a short list of steps that fit the
+moment, and its skills walk, talk and fight, playing every battle and text on the way; text,
+scenes and trainer battles never wait for the model. Every failure in the owner's tests was the
+9b having to see, count or choose among too much; each fix replaced that with facts or a skill. Details,
 addresses, what's verified and the owner's test history: [AI mode](references/ai.md).
 
 ## Streaming

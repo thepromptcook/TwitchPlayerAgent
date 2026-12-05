@@ -15,7 +15,8 @@ Don't undo the fixes.
 ## Backends (`backends.py`)
 `press(command)` blocks until pressed and released, one at a time, on a worker thread. For AI
 mode's skills, `hold(buttons, sticks)` holds exactly those inputs (gamepad, log) and
-`memory(address)` reads a byte (PyBoy); others raise NotImplementedError. Don't name an attribute
+`memory(address)` reads a byte and `poke(address, value)` sets one (PyBoy); others raise
+NotImplementedError. Don't name an attribute
 `hold`: PyBoy's frame count was, so letting go after a skill called an int and stopped the engine. `__main__` sends
 `on_frame(w, h, rgba)` to AI mode's `Screen` and the overlay, and `on_audio` to the overlay.
 - `PyBoyBackend` (default) owns the main thread (`needs_main_thread`; SDL windows need it on

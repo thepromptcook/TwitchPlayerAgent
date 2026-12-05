@@ -36,6 +36,10 @@ class Backend:
         """One byte of the game's memory (skills and the planner read state with it)."""
         raise NotImplementedError(f"{type(self).__name__} can't read the game's memory")
 
+    def poke(self, address: int, value: int) -> None:
+        """Set one byte of the game's memory (Pokémon: its own options, fast text)."""
+        raise NotImplementedError(f"{type(self).__name__} can't change the game's memory")
+
     def rom(self) -> bytes:
         """The cartridge, for data a game keeps there (Pokémon's map headers and layouts)."""
         raise NotImplementedError(f"{type(self).__name__} has no cartridge")
@@ -177,6 +181,11 @@ class PyBoyBackend(Backend):
         if self._pyboy is None:
             raise NotImplementedError("the emulator isn't running")
         return self._pyboy.memory[address]
+
+    def poke(self, address: int, value: int) -> None:
+        if self._pyboy is None:
+            raise NotImplementedError("the emulator isn't running")
+        self._pyboy.memory[address] = value
 
     def rom(self) -> bytes:
         if self._rom is None:

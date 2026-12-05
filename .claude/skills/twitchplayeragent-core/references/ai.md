@@ -69,14 +69,14 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
 - `[game].skills` is a file or a folder with `__init__.py` (`load_skills` loads it by path,
   registering a folder as a package so its modules import each other) holding functions marked
   `@skill("what it does, for the planner", seconds=20)`. A skill written `run(game, target)`
-  (`Skill.takes_target`) is a step like "go_to Professor Oak": the press worker splits at the
+  (`Skill.takes_target`) is a step like "talk_to Professor Oak": the press worker splits at the
   first space. Optional hooks: `state(game)`, `options(game)` (the steps that make sense now),
   `objective(game)` (the goal without a `!goal`), `look(game)` (extra for `!look`). Skill names
   must not clash with commands. GTA: minimap route reading + `drive_route`, `run_route`,
   `shoot_nearest`, `pick_lock`.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`), `press(*commands)` in chat words,
-  `hold(buttons={"RT": 0.8}, sticks={"left": (x, y)})` (gamepad and log), `memory(address)` and
-  `rom` (PyBoy: the cartridge's bytes), `wait(s)`, `tick()` (15 fps). Every wait raises `Stop`
+  `hold(buttons={"RT": 0.8}, sticks={"left": (x, y)})` (gamepad and log), `memory(address)`,
+  `poke(address, value)` and `rom` (PyBoy: the cartridge's bytes), `wait(s)`, `tick()` (15 fps). Every wait raises `Stop`
   when the planner moves on, the mode changes, the bot quits or `seconds` run out. `run_skill`
   turns the end into the outcome text and always lets go of the controller.
 - The press worker runs a skill in a daemon thread (`SKILL x`, then `SKILL x: how it ended`); the

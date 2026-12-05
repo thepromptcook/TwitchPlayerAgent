@@ -13,7 +13,7 @@ rate, until it returns, its time is up, or the planner picks something else:
             game.hold(buttons={"RT": 1.0}, sticks={"left": (0.3, 0.0)})
             game.tick()                               # next frame; raises Stop when it must end
 
-A skill written run(game, target) aims at something: its steps read "go_to Professor Oak". A skills
+A skill written run(game, target) aims at something: its steps read "talk_to Professor Oak". A skills
 file (or package: a folder with __init__.py, e.g. games/pokemon_red/) may also define, each optional:
 - state(game) -> str: what the planner reads about the game with each decision;
 - options(game) -> list[str]: the steps that make sense now (default: every command and skill);
@@ -180,6 +180,10 @@ class Game:
     def memory(self, address: int) -> int:
         """A byte of the game's memory (PyBoy only)."""
         return self.backend.memory(address)
+
+    def poke(self, address: int, value: int) -> None:
+        """Set a byte of the game's memory (PyBoy only)."""
+        self.backend.poke(address, value)
 
     @property
     def rom(self) -> bytes:

@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import functools
 
-from .data import CHART, MOVES, TYPES
+from .data import CHART, MAPS, MOVES, TYPES
 from .menus import advance_text, choose, question
-from .ram import BATTLE_MON, ENEMY_MON, fighter, find, in_battle, party, screen_text, tiles
+from .ram import BATTLE_MON, ENEMY_MON, MAP, fighter, find, in_battle, party, screen_text, tiles
 
 MOVE_DATA = 0x38000  # pret/pokered "Moves": 6 bytes a move (animation, effect, power, type, accuracy, PP)
 
@@ -24,7 +24,7 @@ def move_data(rom: bytes) -> dict[int, tuple[int, str]]:
 
 def effectiveness(move_type: str, defender: list[str]) -> float:
     total = 1.0
-    for t in defender:
+    for t in set(defender):  # Gen 1 counts a type once, even when both slots hold it
         total *= CHART.get(move_type, {}).get(t, 1)
     return total
 
@@ -45,12 +45,20 @@ def best_move(game) -> int | None:
     return best[0]
 
 
-def outcome(game) -> str:
+def outcome(game, started_in: int) -> str:
+    """How a battle ended. Losing sends you to the last Pokémon Center (or home), healed: the map
+    changing is how to tell."""
     team = party(game)
-    if team and all(m.hp == 0 for m in team):
-        return "lost the battle: everyone fainted (you wake up at the last Pokémon Center)"
-    lead = next((m for m in team if m.hp > 0), None)
-    return "the battle is over" + (f": {lead.told()}" if lead else "")
+    for _ in range(40):  # lost: wait while the game takes you there (the rival's first battle doesn't)
+        if not team or any(m.hp for m in team) or game.memory(MAP) != started_in:
+            break
+        advance_text(game)
+        game.wait(0.25)
+        team = party(game)
+    if game.memory(MAP) != started_in:
+        return f"lost the battle: everyone fainted, and you woke up in {MAPS[game.memory(MAP)]}"
+    lead = next((m for m in party(game) if m.hp > 0), None)
+    return "the battle is over" + (f": {lead.told()}" if lead else ": everyone fainted")
 
 
 def fight(game) -> str:
@@ -59,13 +67,16 @@ def fight(game) -> str:
     forget a move to learn a new one: no)."""
     if not in_battle(game):
         return "not in a battle"
-    turns = 0
+    turns, started_in = 0, game.memory(MAP)
     for _ in range(600):
         if not in_battle(game):
             advance_text(game)  # what the trainer says after
-            return outcome(game) + f" after {turns} turns"
+            return outcome(game, started_in) + f" after {turns} turns"
         rows, text = tiles(game), screen_text(game)
         if find(rows, "FIGHT") and find(rows, "RUN"):
+            if in_battle(game) == 1 and weak(fighter(game, BATTLE_MON), game.rom) and turns:  # tried; save it
+                if run_away(game) == "got away":
+                    return f"ran away after {turns} turns: {fighter(game, BATTLE_MON).told()}"
             choose(game, "FIGHT") or game.press("a")
             turns += 1
         elif find(rows, "TYPE/"):  # the move list
@@ -84,6 +95,23 @@ def fight(game) -> str:
             game.press("a")
             game.wait(0.3)
     return "time up in the battle"
+
+
+def weak(mon, rom: bytes) -> bool:
+    """Too hurt to keep fighting: under a third of its HP, or no PP left for a move that hits."""
+    data = move_data(rom)
+    return mon.hp * 3 < mon.max_hp or not any(pp and data.get(move, (1,))[0] for move, pp in mon.moves)
+
+
+def play(game) -> str:
+    """A battle that came up on the way: run from a wild one when the lead is weak, else fight."""
+    if in_battle(game) == 1:
+        team = party(game)
+        if team and weak(team[0], game.rom):
+            ran = run_away(game)
+            if ran == "got away":
+                return f"ran from a wild Pokémon ({team[0].name} is weak)"
+    return fight(game)
 
 
 def run_away(game) -> str:

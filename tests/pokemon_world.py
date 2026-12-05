@@ -27,10 +27,11 @@ MAPS = {  # number: (tileset, rows of blocks, edges, warps [(x, y, map, arrival 
     1: (0, ["##########", "#........#", "#........#", "#........#", "#........#", "#........#",
             "#........#", "#........#", "####..####"], {"down": 12}, [], []),
     37: (1, ["####", "#..#", "#..#", "#..#"], {}, [(2, 7, OUTSIDE, 0), (3, 7, OUTSIDE, 0)], [(0x33, 4, 3)]),
-    40: (1, ["#####", "#...#", "#...#", "#...#", "#...#", "#...#"], {},
-         [(4, 11, OUTSIDE, 1), (5, 11, OUTSIDE, 1)], [(0x03, 5, 2), (0x3D, 6, 3), (0x3D, 7, 3), (0x3D, 4, 3)]),
+    40: (1, ["######", "#....#", "#....#", "#....#", "#....#", "#....#"], {},
+         [(4, 11, OUTSIDE, 1), (5, 11, OUTSIDE, 1)], [(0x03, 5, 2), (0x3D, 6, 3), (0x3D, 7, 3), (0x3D, 8, 3)]),
     47: (1, ["###", "#.#", "###"], {}, [(2, 3, OUTSIDE, 0), (3, 2, OUTSIDE, 1)], []),
 }
+TEXT_TILE = 0xC3A0 + 20 * 14 + 1  # a letter in a text box
 STEPS = {"up": (0, -1), "down": (0, 1), "left": (-1, 0), "right": (1, 0)}
 FACE_CODE = {"down": 0, "up": 4, "left": 8, "right": 12}
 
@@ -66,7 +67,7 @@ def cartridge() -> bytes:
         free += len(data) + 16
     for move in range(1, 166):  # Pound first (the game's own check), every other move 40 power normal
         rom[0x38000 + 6 * (move - 1):0x38000 + 6 * move] = bytes([move, 0, 40, 0, 255, 35])
-    for move, power, kind in ((33, 35, 0), (39, 0, 0), (145, 20, 21)):  # TACKLE, TAIL WHIP, BUBBLE (water)
+    for move, power, kind in ((33, 35, 0), (39, 0, 0), (145, 20, 21), (22, 35, 22)):  # TACKLE, TAIL WHIP, BUBBLE, VINE WHIP
         rom[0x38000 + 6 * (move - 1) + 2:0x38000 + 6 * (move - 1) + 4] = bytes([power, kind])
     return bytes(rom)
 
@@ -78,7 +79,12 @@ class Kanto(LogBackend):
     def __init__(self, at: int = 37, x: int = 4, y: int = 5, last: int = 0) -> None:
         super().__init__()
         self.map, self.x, self.y, self.last, self.facing = at, x, y, last, "down"
-        self.ram: dict[int, int] = {}  # extra memory a test sets (party, flags, text)
+        self.ram: dict[int, int] = {0xD355: 0xC1}  # extra memory a test sets (party, flags, text); fast options
+        self.stops: dict[tuple[int, int, int], str] = {}  # (map, x, y): "wild" battle or "oak" calling you back
+        self.back: tuple[int, int] | None = None  # where Oak's text puts you when it closes
+
+    def poke(self, address: int, value: int) -> None:
+        self.ram[address] = value
 
     def rom(self) -> bytes:
         return ROM
@@ -119,7 +125,7 @@ class Kanto(LogBackend):
                  0xD535: GRASS if tileset == 0 else 0xFF, 0xC109: FACE_CODE[self.facing],
                  0xD370: sum(bit for d, bit in (("up", 8), ("down", 4), ("left", 2), ("right", 1)) if d in edges),
                  0xD371: edges.get("up", 0), 0xD37C: edges.get("down", 0), 0xD387: edges.get("left", 0),
-                 0xD392: edges.get("right", 0)}
+                 0xD392: edges.get("right", 0), 0xD887: 25 if any("," in row for row in rows) else 0}
         if address in self.ram:
             return self.ram[address]
         if address in fixed:
@@ -144,8 +150,22 @@ class Kanto(LogBackend):
     # how the game moves the player
     def press(self, command: str) -> None:
         super().press(command)
-        if command not in STEPS:
+        if command == "a" and self.ram.get(TEXT_TILE):  # a text box closes; Oak walks you back
+            self.ram[TEXT_TILE] = 0
+            if self.back:
+                (self.x, self.y), self.back = self.back, None
             return
+        if command not in STEPS or self.ram.get(0xD057) or self.ram.get(TEXT_TILE):
+            return
+        before = (self.map, self.x, self.y)
+        self.move(command)
+        stop = self.stops.get((self.map, self.x, self.y)) if (self.map, self.x, self.y) != before else None
+        if stop == "wild":
+            self.ram[0xD057] = 1
+        elif stop == "oak":
+            self.ram[TEXT_TILE], self.back = 0x80, (self.x, self.y - 1)
+
+    def move(self, command: str) -> None:
         if command != self.facing:  # a tap toward another way only turns
             self.facing = command
             return

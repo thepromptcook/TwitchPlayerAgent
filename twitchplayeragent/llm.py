@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 
@@ -77,7 +78,7 @@ def build_system(cfg: Config, skills: dict[str, Skill] | None = None) -> str:
         f"- When <status> lists the steps you can take now, choose only from that list.\n"
         f"- Prefer one skill that does the whole job over single presses.\n"
         f"- <done_so_far> lists the steps already taken for the goal, in order, repeats counted. Write "
-        f"the summary as \"Done: ... Still to do: ...\", then plan only what's still to do. When {DONE} "
+        f"the summary as \"Done: ... Still to do: ...\" in under 20 words, then plan only what's still to do. When {DONE} "
         f"is one of your choices and nothing is left of the goal, or it can't be done here, answer just "
         f"{DONE} and say why in the summary.\n"
         f"- Each answer replaces the steps still waiting. Answer no steps to let what's running carry on.\n"
@@ -215,6 +216,7 @@ class Planner:
         image = base64.b64encode(png).decode() if png else None
         allowed = list(dict.fromkeys(list(options) or self.steps)) + ([DONE] if can_finish else [])
         log.debug("AI reads:\n%s", content)
+        started = time.monotonic()
         try:
             if self.cfg.ai.provider == "ollama":
                 answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
@@ -232,7 +234,7 @@ class Planner:
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
         self.previous = summary or self.previous
-        log.info("AI: %s -> %s", summary, counted(steps) or "carry on")
+        log.info("AI (%.1f s): %s -> %s", time.monotonic() - started, summary, counted(steps) or "carry on")
         return summary, steps
 
     def _call_ollama(self, content: str, image: str | None, schema: dict) -> dict | None:
@@ -243,7 +245,7 @@ class Planner:
             "format": schema,  # constrained decoding: only schema-valid JSON comes out
             "think": self.cfg.ai.effort != "low", "stream": False,  # thinking: better choices, slower
             "keep_alive": "30m",  # stay loaded in VRAM between windows
-            "options": {"temperature": 0.3},
+            "options": {"temperature": 0.3, "num_predict": 200},  # a short answer; never a runaway one
         }, timeout=max(60, self.cfg.ai.window_seconds * 3))
         text = reply.get("message", {}).get("content", "")
         try:

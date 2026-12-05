@@ -21,6 +21,8 @@ TALK_OVER, GRASS_TILE = 0xD532, 0xD535  # tiles you talk across (counters), the 
 FONT_LOADED, JOY_IGNORE = 0xCFC4, 0xCD6B  # bit 0: a text box or menu is up; buttons a scene ignores
 SCRIPTED = 0xD730  # wd730 bits 0, 5, 7: a script moves someone, ignores the buttons, presses them for you
 IN_BATTLE = 0xD057  # 0 none, 1 wild, 2 trainer
+OPTIONS, FAST = 0xD355, 0xC1  # wOptions: bit 7 no battle animations, bit 6 battle style "set", 1 = fast text
+GRASS_RATE = 0xD887  # wGrassRate: 0 where no wild Pokémon live
 FACING = 0xC109  # 0 down, 4 up, 8 left, $C right
 PARTY_COUNT, PARTY, PARTY_NAMES = 0xD163, 0xD16B, 0xD2B5  # 44 bytes a Pokémon; names 11 bytes
 BATTLE_MON, ENEMY_MON = 0xD014, 0xCFE5

@@ -32,7 +32,7 @@ def question(rows) -> bool:
 def advance_text(game, answer: str = "", limit: int = 120) -> str:
     """Presses A through text, and waits out the scenes between (Oak walks up, talks, then leads
     you to his lab), until you can walk. At a YES/NO question it picks `answer` ("yes"/"no"), or
-    stops and says the question; at another menu it stops. Says what it read."""
+    stops and says the question (a nickname: always no); at another menu it stops. Says what it read."""
     read: list[str] = []
     waited = False
     for _ in range(limit):
@@ -47,6 +47,9 @@ def advance_text(game, answer: str = "", limit: int = 120) -> str:
         if text and (not read or read[-1] != text):
             read.append(text)
         if question(rows):
+            if "nickname" in text.lower():  # naming needs a keyboard screen: never
+                choose(game, "NO")
+                continue
             if not answer:
                 return f"asks: {text}"
             choose(game, answer.upper())

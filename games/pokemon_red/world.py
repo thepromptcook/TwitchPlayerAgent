@@ -13,7 +13,7 @@ from collections import deque
 from dataclasses import dataclass
 
 from .data import MAPS
-from .ram import (DIRECTIONS, GRASS_TILE, LAST_MAP, MAP, MAP_HEIGHT, MAP_WIDTH, OUTSIDE, OVERWORLD_MAP, TALK_OVER,
+from .ram import (DIRECTIONS, GRASS_RATE, GRASS_TILE, LAST_MAP, MAP, MAP_HEIGHT, MAP_WIDTH, OUTSIDE, OVERWORLD_MAP, TALK_OVER,
                   TILESET, TILESET_BANK, TILESET_BLOCKS, TILESET_WALKABLE, facing, in_battle, people, pointer,
                   position, scene, screen_text, signs, text_up, warps)
 
@@ -328,6 +328,17 @@ def nearest(game, wanted) -> int | None:
     return found[0][1] if found else None
 
 
+def wild_cells(game) -> set[tuple[int, int]]:
+    """Where wild Pokémon come out that you can walk to from here: tall grass, or anywhere in a
+    cave (a map with wild Pokémon and no grass); none where none live (wGrassRate 0)."""
+    if not game.memory(GRASS_RATE):
+        return set()
+    grid, doors = Grid(game), {(x, y) for x, y, _ in warps(game)}
+    reach = grid.reach({position(game)}, doors)
+    grass = {c for c in reach if grid.tiles.get(c) == grid.grass}
+    return (grass or reach) - doors
+
+
 def interrupted(game) -> str:
     """Why walking can't go on right now ("" when it can)."""
     if in_battle(game):
@@ -431,7 +442,7 @@ def travel(game, goal: int) -> str:
 
 
 def places(game) -> dict[str, tuple[int, int]]:
-    """Who and what go_to can aim at: people and things by name (with where, when there are several),
+    """Who and what talk_to can aim at: people and things by name (with where, when there are several),
     and signs."""
     found, spots = people(game), {}
     names = [name for name, _, _ in found]
