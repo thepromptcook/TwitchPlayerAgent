@@ -72,9 +72,10 @@ def keep_going(game, attempt) -> str:
         team = party(game)
         if fought and team and battle.weak(team[0], game.rom):
             return f"stopped after a battle: {team[0].told()}: heal"
-        if not fought and here in seen:  # text that comes back at the same spot (wild battles can)
+        again = (*here, happened[-40:])  # the same text at the same spot: Oak calling you back
+        if not fought and "battle" not in happened and again in seen:
             return f"the game stops you here every time: {happened[-200:]}"
-        seen.add(here)
+        seen.add(again)
     return "took too long"
 
 
