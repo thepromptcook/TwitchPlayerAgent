@@ -42,7 +42,7 @@ def main() -> None:
     p.add_argument("--data", type=Path, default=Path("logs/dataset.jsonl"))
     p.add_argument("--model", default="unsloth/Qwen3.5-2B", help="the base model (Hugging Face name)")
     p.add_argument("--out", type=Path, default=Path("models/pokemon"))
-    p.add_argument("--epochs", type=float, default=2)
+    p.add_argument("--epochs", type=float, default=1, help="passes over the data (more: closer to memorizing)")
     p.add_argument("--max-length", type=int, default=4096, help="tokens per example (lower it if memory runs out)")
     p.add_argument("--four-bit", action="store_true", help="4-bit (QLoRA): fits bigger models, worse for Qwen3.5")
     p.add_argument("--export", action="store_true", help="no training: make the GGUF from <out>/lora again")

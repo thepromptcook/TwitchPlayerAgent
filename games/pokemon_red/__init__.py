@@ -42,6 +42,9 @@ def play_through(game, wild: str = "run") -> str:
     for _ in range(12):
         if in_battle(game):
             said.append(battle.play(game, wild))
+            team = party(game)
+            if team and battle.weak(team[0], game.rom) and not in_battle(game):  # stop here: heal before
+                break  # walking on into the next trainer (the owner's Ivysaur blacked out that way)
         elif (text_up(game) or scene(game)) and not choice_up(game):
             said.append(read_text(game))
         else:
@@ -67,6 +70,7 @@ def keep_going(game, attempt, weak_stops: bool = True) -> str:
             return ended + (f" ({battles} {'battle' if battles == 1 else 'battles'} on the way)" if ended and battles else "")
         here, fought = (game.memory(MAP), position(game)), in_battle(game)
         happened = play_through(game)
+        fought = fought or "battle" in happened  # a trainer's text, then their battle: a battle all the same
         if happened:
             world.log.info("  %s", happened[-160:])  # each battle and text on the way, as it happens
         battles += bool(fought)

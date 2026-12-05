@@ -37,6 +37,11 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `tools/dataset.py` makes chat examples; `tools/finetune.py` (Unsloth, run on the owner's PC, not
   testable here) trains a 16-bit LoRA of Qwen3.5-2B (fits 8 GB; 4B needs ~10 GB; Unsloth advises
   against 4-bit for Qwen3.5) on the answers only, text only this round, and exports a q4_k_m GGUF.
+  Against memorizing: `tools/dataset.py` shuffles the steps list in each example and keeps the
+  latest 20% of decisions (later parts of the game) out, in `logs/dataset-test.jsonl`;
+  `tools/evaluate.py` scores a model on them (agreement with the teacher's step, time, the
+  disagreements) in minutes without the game; finetune does one pass by default. `Planner.decide`
+  logs "(the teacher would have chosen: ...)" whenever a model's first step isn't the teacher's.
   It runs in Ollama if `ollama create` takes it, else in llama.cpp's `llama-server` with
   `[ai] provider = "openai"` (`Planner._call_openai`: `/chat/completions` with a `json_schema`
   `response_format`; `[ai] openai_url`, default port 8081 since the overlay has 8080).

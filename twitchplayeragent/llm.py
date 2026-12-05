@@ -273,6 +273,8 @@ class Planner:
         steps = [s for s in answer.get("steps") or [] if s in allowed][: self.cfg.ai.max_presses]
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
+        if suggested and steps and steps[0] not in suggested and self.cfg.ai.provider != "teacher":
+            log.info("  (the teacher would have chosen: %s)", "; ".join(suggested))  # a mistake shows at once
         self.previous = summary or self.previous
         self.record({"read": content, "options": allowed, "suggested": list(suggested),
                      "answer": {"summary": summary, "steps": steps}}, frame)

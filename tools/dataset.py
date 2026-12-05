@@ -10,14 +10,29 @@ out; --as-played keeps everything): the planner the model is
 meant to replace is the teacher, so the 9b's detours don't get learned. Elsewhere (questions,
 battles, chat) it's the model's own answer. The format is the common "messages" one, with
 images as paths, which Unsloth and similar fine-tuning tools read. Repeats (the same input and
-answer, as a stuck loop makes them) are kept once.
+answer, as a stuck loop makes them) are kept once. Against memorizing: the steps list is shuffled in
+each example, and the latest 20% of decisions (later parts of the game) go to a separate test file
+that tools/evaluate.py scores a model on.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import random
 from pathlib import Path
+
+
+def shuffled(read: str, options: list[str], seed: int) -> str:
+    """The steps list in a random order: a model that learned "the first one" or a position in
+    the list has memorized, not read. The answer stays the same step."""
+    shown = [o for o in options if o != "done"]
+    listed = f"Steps you can take now: {'; '.join(shown)}."
+    if listed not in read:
+        return read
+    mixed = shown[:]
+    random.Random(seed).shuffle(mixed)
+    return read.replace(listed, f"Steps you can take now: {'; '.join(mixed)}.")
 
 
 def examples(recorded: Path, as_played: bool = False):
@@ -36,11 +51,12 @@ def examples(recorded: Path, as_played: bool = False):
         if not answer["steps"] or same in seen:  # a stuck loop asks the same thing thousands of times
             continue
         seen.add(same)
-        user = [{"type": "text", "text": entry["read"]}]
+        user = [{"type": "text", "text": shuffled(entry["read"], entry.get("options", []), len(seen))}]
         if entry.get("image"):
             user.insert(0, {"type": "image", "image": str(recorded.parent / entry["image"])})
         yield {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user},
-                            {"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)}]}
+                            {"role": "assistant", "content": json.dumps(answer, ensure_ascii=False)}],
+               "options": entry.get("options", []), "teacher": entry.get("suggested") or answer["steps"]}
 
 
 def main() -> None:
@@ -48,11 +64,17 @@ def main() -> None:
     p.add_argument("recorded", nargs="?", type=Path, default=Path("logs/decisions.jsonl"))
     p.add_argument("-o", "--out", type=Path, default=Path("logs/dataset.jsonl"))
     p.add_argument("--as-played", action="store_true", help="learn the model's answers, not the suggestions")
+    p.add_argument("--test", type=float, default=0.2,
+                   help="the latest share of decisions kept out of training, to test on (tools/evaluate.py)")
     args = p.parse_args()
     found = list(examples(args.recorded, args.as_played))
-    args.out.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in found), encoding="utf-8")
+    cut = len(found) - int(len(found) * args.test)  # the latest part of the game: tests what carries over
+    test = args.out.with_name(args.out.stem + "-test.jsonl")
+    for path, part in ((args.out, found[:cut]), (test, found[cut:])):
+        path.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in part), encoding="utf-8")
     pictures = sum(any(part.get("type") == "image" for part in e["messages"][1]["content"]) for e in found)
-    print(f"{len(found)} examples ({pictures} with the screen) in {args.out}")
+    print(f"{cut} examples to train on in {args.out}, {len(found) - cut} kept out to test on in {test} "
+          f"({pictures} with the screen)")
 
 
 if __name__ == "__main__":

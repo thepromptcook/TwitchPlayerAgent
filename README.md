@@ -110,11 +110,17 @@ environment, see `tools/finetune.py`):
 1. Record runs: `python tools/checkpoints.py saves/pokemon_red.state --teacher --guidance goals
    --save-milestones --speed 0 --milestones 9 --minutes 120` (the game's planner plays; every
    decision is saved with what it chose, and a checkpoint at each milestone).
-2. `python tools/dataset.py`, then `python tools/finetune.py` (Qwen3.5-2B by default: it fits 8 GB).
+2. `python tools/dataset.py` (the latest 20% of decisions are kept out, to test on; the steps list
+   is shuffled in each example so position can't be memorized), then `python tools/finetune.py`
+   (Qwen3.5-2B by default: it fits 8 GB; one pass, to learn rather than memorize).
 3. Run it with llama.cpp's server (Unsloth installed it):
    `& $HOME\.unsloth\llama.cpp\build\bin\Release\llama-server.exe -m models\pokemon_gguf\Qwen3.5-2B.Q4_K_M.gguf --jinja --port 8081`,
    and `[ai] provider = "openai"`.
-4. Score it from the checkpoints: `python tools/checkpoints.py logs/<checkpoint>.state --guidance goals`
+4. Score it in minutes, no game: `python tools/evaluate.py` (how often it picks the teacher's step
+   on the kept-out decisions, and where it doesn't); run it on the untrained model too. During any
+   run, a decision the teacher would have made differently is logged right after it
+   (`(the teacher would have chosen: ...)`).
+5. Score it from the checkpoints: `python tools/checkpoints.py logs/<checkpoint>.state --guidance goals`
    (`logs/checkpoints.csv`), against the untrained model.
 
 When it does something odd: type `!look` in the terminal to log exactly what it sees (Pokémon

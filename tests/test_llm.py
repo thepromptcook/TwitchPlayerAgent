@@ -101,6 +101,7 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     dataset = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(dataset)
     first, second = dataset.examples(tmp_path / "decisions.jsonl")
+    assert first["teacher"] == ["down"] and first["options"]
     assert first["messages"][1]["content"][0]["type"] == "image"
     assert json.loads(first["messages"][2]["content"])["steps"] == ["down"]
     assert json.loads(second["messages"][2]["content"])["steps"] == ["up"]
@@ -109,6 +110,19 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     spec.loader.exec_module(finetune)
     plain = finetune.text_only(first["messages"])
     assert plain[1]["content"].startswith("<goal>beat Brock</goal>") and all(isinstance(m["content"], str) for m in plain)
+
+
+def test_the_steps_list_is_shuffled_in_training_examples():
+    """A model that learned "pick the first step" memorized; shuffling the list makes it read."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("dataset", "tools/dataset.py")
+    dataset = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dataset)
+    options = [f"walk {d}" for d in ("up", "down", "left", "right")] + ["heal", "train", "done"]
+    read = f"<status>Here. Steps you can take now: {'; '.join(options[:-1])}.</status>"
+    mixed = {dataset.shuffled(read, options, seed) for seed in range(5)}
+    listed = [m.split("now: ")[1].split(".</status>")[0].split("; ") for m in mixed]
+    assert len(mixed) > 1 and all(sorted(steps) == sorted(options[:-1]) for steps in listed)
 
 
 def test_the_teacher_takes_the_games_own_step_without_a_model():
