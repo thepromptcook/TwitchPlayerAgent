@@ -67,6 +67,8 @@ def keep_going(game, attempt, weak_stops: bool = True) -> str:
             return ended + (f" ({battles} {'battle' if battles == 1 else 'battles'} on the way)" if ended and battles else "")
         here, fought = (game.memory(MAP), position(game)), in_battle(game)
         happened = play_through(game)
+        if happened:
+            world.log.info("  %s", happened[-160:])  # each battle and text on the way, as it happens
         battles += bool(fought)
         if choice_up(game):
             return f"stopped: {happened or screen_text(game)}"

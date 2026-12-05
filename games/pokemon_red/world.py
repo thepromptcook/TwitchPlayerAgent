@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 import heapq
+import logging
 from collections import deque
 from dataclasses import dataclass
 
@@ -23,6 +24,9 @@ LEDGES = {  # data/tilesets/ledge_tiles.asm: (direction, tile stood on, ledge ti
     ("down", 0x2C, 0x37), ("down", 0x39, 0x36), ("down", 0x39, 0x37), ("left", 0x2C, 0x27), ("left", 0x39, 0x27),
     ("right", 0x2C, 0x0D), ("right", 0x2C, 0x1D), ("right", 0x39, 0x0D)}
 OPPOSITE = {"up": "down", "down": "up", "left": "right", "right": "left"}
+
+
+log = logging.getLogger('twitchplayeragent.pokemon')
 
 
 def rom_offset(bank: int, address: int) -> int:
@@ -453,8 +457,12 @@ def travel(game, goal: int) -> str:
     """Walks map by map to another map, along ways the cartridge's maps say can be walked."""
     if not headers(game.rom):
         return "can't read the maps from this cartridge"
+    said = None
     for _ in range(40):
         here = game.memory(MAP)
+        if here != goal and here != said:
+            log.info("  on the way to %s: in %s", map_name(goal), map_name(here))  # a long walk isn't silent
+            said = here
         if here == goal:
             return f"arrived in {map_name(goal)} at x {position(game)[0]}, y {position(game)[1]}"
         hops = route(game.rom, here, ways_out(game), goal)
