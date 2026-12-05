@@ -8,7 +8,8 @@ was recorded) and the text the model read, and the answer to learn. By default t
 game's own suggestion where there was one ([ai] guidance = "steps"): the planner the model is
 meant to replace is the teacher, so the 9b's detours don't get learned. Elsewhere (questions,
 battles, chat) it's the model's own answer. The format is the common "messages" one, with
-images as paths, which Unsloth and similar fine-tuning tools read.
+images as paths, which Unsloth and similar fine-tuning tools read. Repeats (the same input and
+answer, as a stuck loop makes them) are kept once.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 
 
 def examples(recorded: Path, as_played: bool = False):
-    system = ""
+    system, seen = "", set()
     for line in recorded.read_text(encoding="utf-8").splitlines():
         entry = json.loads(line)
         if "system" in entry:  # a run starts
@@ -28,8 +29,10 @@ def examples(recorded: Path, as_played: bool = False):
         answer = entry["answer"]
         if not as_played and entry.get("suggested"):
             answer = {"summary": answer["summary"], "steps": entry["suggested"]}
-        if not answer["steps"]:
+        same = (entry["read"].split("<chat>")[0], tuple(answer["steps"]))
+        if not answer["steps"] or same in seen:  # a stuck loop asks the same thing thousands of times
             continue
+        seen.add(same)
         user = [{"type": "text", "text": entry["read"]}]
         if entry.get("image"):
             user.insert(0, {"type": "image", "image": str(recorded.parent / entry["image"])})
