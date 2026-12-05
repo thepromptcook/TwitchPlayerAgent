@@ -70,7 +70,7 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
 
     def watch() -> None:  # the milestone, every 2 s: a new one means it got there
         game, deadline = Game(backend, engine.screen, threading.Event(), seconds=1e9), time.monotonic() + 60 * minutes
-        passed = 0
+        passed = lost = 0
         while not stop.is_set() and time.monotonic() < deadline:
             try:
                 now = where(game)
@@ -82,6 +82,13 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
                 if passed and save_milestones:  # a test set for later: one checkpoint per milestone reached
                     backend.save_state(f"{checkpoint.stem}-m{passed}-" + "-".join(now.lower().split()[:4]))
             if passed >= milestones:
+                break
+            try:  # the teacher past the story it can work out: free to walk, nothing suggested
+                lost = lost + 1 if teacher and len(engine.hook("options")(game)) > 4 and not engine.hook("suggest")(game) else 0
+            except Exception:
+                lost = 0
+            if lost >= 3:
+                seen["end"] += " (the end of the story the teacher knows)"
                 break
             time.sleep(2)
         stop.set()
