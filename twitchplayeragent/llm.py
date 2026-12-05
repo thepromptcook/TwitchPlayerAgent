@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import threading
+import urllib.error
 import urllib.request
 
 from .agent import Frame, Skill
@@ -30,15 +31,14 @@ def model_name(cfg: Config) -> str:
     return cfg.ai.model or DEFAULT_MODELS[cfg.ai.provider]
 
 
-def answer_schema(steps: list[str], at_least: int = 0) -> dict:
-    """`at_least` 1: the answer must name a step (nothing is running, so "carry on" would idle)."""
+def answer_schema(steps: list[str]) -> dict:
     return {
         "type": "object",
         "properties": {
             "summary": {"type": "string",  # written before the steps: small models plan better after it
                         "description": "One short sentence for the viewers: with a goal, \"Done: ... "
                                        "Still to do: ...\"; otherwise what you're doing and why."},
-            "steps": {"type": "array", "items": {"type": "string", "enum": steps}, "minItems": at_least,
+            "steps": {"type": "array", "items": {"type": "string", "enum": steps},
                       "description": "Commands to press and skills to run, in order. Empty: let what's running carry on."},
         },
         "required": ["summary", "steps"],
@@ -144,8 +144,11 @@ def format_chat(messages: list[ChatMessage]) -> str:
 def _http_json(url: str, payload: dict | None = None, timeout: float = 60) -> dict:
     data = None if payload is None else json.dumps(payload).encode()
     req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode())
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode())
+    except urllib.error.HTTPError as exc:  # say why (Ollama puts it in the body)
+        raise RuntimeError(f"{exc}: {exc.read().decode(errors='replace')[:300]}") from None
 
 
 def unavailable(cfg: Config, check_server: bool = True) -> str:
@@ -197,13 +200,15 @@ class Planner:
         the picture (with [ai].screenshots) and the game's status; None when there was no chat and
         no goal, or the call failed (the game is then left as it is). `options`: the steps that make
         sense now (default: every command and skill); `done` only when the goal is the streamer's.
-        `idle`: nothing is running, so the answer must name a step (the owner's 9b answered "carry
-        on" for minutes while Oak's text sat on screen)."""
+        `idle`: nothing is running, so the model is told to name a step (the owner's 9b answered
+        "carry on" for minutes while Oak's text sat on screen). Not `minItems`: Ollama answers 400."""
         if not self.buffer and not goal:
             return None
         batch, self.buffer = self.buffer, []
         parts = [f"<goal>{goal}</goal>", f"<done_so_far>{progress or 'nothing yet'}</done_so_far>"] if goal else []
         parts.append(f"<previous_summary>{self.previous or 'none yet, this is the first decision'}</previous_summary>")
+        if idle:
+            notes = f"{notes} Nothing is running now: answer at least one step.".strip()
         parts += [f"<status>{notes}</status>"] if notes else []
         content = "\n".join(parts + [format_chat(batch)])
         png = await asyncio.to_thread(frame.png) if frame is not None and self.cfg.ai.screenshots else None
@@ -212,9 +217,9 @@ class Planner:
         log.debug("AI reads:\n%s", content)
         try:
             if self.cfg.ai.provider == "ollama":
-                answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed, idle))
+                answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
             else:
-                answer = await self._call_claude(content, image, answer_schema(allowed, idle))
+                answer = await self._call_claude(content, image, answer_schema(allowed))
         except Exception as exc:  # API or network trouble: log it and keep the stream going
             status = getattr(exc, "status_code", None)
             log.error("AI call failed: %s%s", f"{status} " if status else "", getattr(exc, "message", exc))

@@ -23,8 +23,9 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `options`), and `<chat>` (repeats collapsed to `37x up`, above 300 distinct lines an even sample).
 - The answer: the strict tool `play` (Claude) or Ollama `format` with `{summary, steps}`; `steps`
   is an enum of `options` (else every command and skill) plus `done` only for a `!goal`: the game
-  decides when its own objective is done. With nothing running or waiting (`idle`) `steps` has
-  `minItems` 1: "carry on" would leave the game idle. The summary comes first in the answer and is asked as
+  decides when its own objective is done. With nothing running or waiting (`idle`) the status
+  ends "Nothing is running now: answer at least one step." (not schema `minItems`: Ollama answers
+  400 to it). The summary comes first in the answer and is asked as
   "Done: … Still to do: …", so the model counts before it plans (Ollama doesn't show the model
   the schema's descriptions, so that's in the prompt). The code drops anything else, caps at
   `max_presses`, and cuts after `done`.

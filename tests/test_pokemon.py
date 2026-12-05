@@ -250,5 +250,4 @@ def test_text_and_scenes_are_played_through_without_asking_the_model():
     finally:
         agent.Game.wait = real_wait
     assert oak.stages == ["free"]  # played through before the model was asked anything
-    schema = client.calls[0]["tools"][0]["input_schema"]["properties"]["steps"]
-    assert schema["minItems"] == 1  # nothing running: "carry on" isn't an answer
+    assert "Nothing is running now: answer at least one step." in client.calls[0]["messages"][0]["content"]
