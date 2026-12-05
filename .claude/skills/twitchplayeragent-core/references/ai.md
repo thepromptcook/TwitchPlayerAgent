@@ -38,8 +38,12 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
 - `Engine.apply_ai`: steps replace the queue; a plan that starts with the skill already running
   keeps it running; otherwise a running skill is stopped. `done` is a queue step that clears the
   `!goal` when reached ("Goal reached, says the AI"); no steps with a `!goal` and nothing left
-  counts as done. A skill that ends the same way 3 times in a row drops a `!goal` ("Goal
-  dropped") or, on the objective, tells the next turn to try something else ("Stuck: …").
+  counts as done. `Engine.give_up` drops a `!goal` ("Goal dropped", and the next turn reads
+  'Gave up on "…": why. The game may need something else done first.') or, on the objective,
+  tells the next turn to try something else ("Stuck: …"). It fires when a skill ends the same way
+  3 times in a row, or the model makes the same first choice from the same `state` 3 times in its
+  last 3 decisions (Oak called the player back after each `travel_to Pallet Town`, with text and
+  AUTO steps in between, so the outcomes never lined up).
 - Every turn's input and answer go to the log at DEBUG ("AI reads:", "AI answers:"), so
   `logs/last-run.log` shows exactly what the model saw (`__main__.setup_logging`: the terminal
   gets INFO, the file everything; the run before is kept as `previous-run.log`).

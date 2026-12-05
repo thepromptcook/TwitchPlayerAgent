@@ -94,6 +94,21 @@ def test_a_new_goal_starts_without_the_old_summary():
     assert "Poké Ball" not in client.calls[0]["messages"][0]["content"]
 
 
+def test_a_goal_the_game_wont_allow_is_dropped():
+    """"!goal leave the building" before Oak gives you a Pokémon: he calls you back every time, so
+    the 9b chose travel_to forever. The same choice from the same spot 3 times drops the goal."""
+    from twitchplayeragent.engine import View
+    e = Engine(make_cfg(ai={"enabled": True}))
+    client = FakeClient(*[{"summary": "leaving", "steps": ["down"]}] * 3)
+    e.planner = Planner(e.cfg, client)
+    e.view = lambda backend: View(state="In Oak's Lab at x 5, y 11.", options=["down", "up"])
+    e.set_goal("leave the building")
+    for _ in range(3):
+        e.outcome = "travel_to Pallet Town: stopped: text on screen: OAK: Hey! Don't go away yet!"
+        asyncio.run(e._decide(LogBackend()))
+    assert e.goal == "" and "Don't go away yet" in e.stuck and not e.queue
+
+
 def test_engine_in_ai_mode():
     e = Engine(ai_cfg())
     assert e.mode is Mode.AI

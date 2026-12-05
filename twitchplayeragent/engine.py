@@ -57,6 +57,7 @@ class Engine:
         self.outcome = ""  # how the last skill ended, for the planner's next decision
         self.progress: list[tuple[str, str]] = []  # (step, how it ended) taken for what it works on
         self.stuck = ""  # said once in the next decision when a step keeps ending the same way
+        self.choices: list[tuple[str, str]] = []  # (first step, the game's state) of recent decisions
         self._stop_skill = threading.Event()
         self.backend: Backend | None = None
         self.recent: deque[str] = deque(maxlen=cfg.overlay.max_lines)  # the overlay's input lines
@@ -297,13 +298,34 @@ class Engine:
             log.info("AUTO: %s", view.options[0])
             self.apply_ai(self.ai_summary, view.options)
             return
+        last = self.outcome  # _status says it once and clears it
         notes = [view.state, self._status()]
         if view.options:
             notes.append(f"Steps you can take now: {'; '.join(view.options)}.")
         decision = await self.planner.decide(goal, view.frame, " ".join(filter(None, notes)), self._progress(),
                                              view.options, can_finish=bool(self.goal), idle=idle)
-        if decision is not None and self.ai_on:  # a !mode switch may land mid-call
-            self.apply_ai(*decision)
+        if decision is None or not self.ai_on:  # a !mode switch may land mid-call
+            return
+        if decision[1] and view.state:  # the same choice from the same spot: the game won't have it
+            self.choices = [*self.choices[-2:], (decision[1][0], view.state)]
+            if self.choices.count(self.choices[-1]) == 3:
+                self.give_up(f"chose {decision[1][0]} 3 times and nothing changed (last: {last or 'nothing'})")
+                return
+        self.apply_ai(*decision)
+
+    def give_up(self, why: str) -> None:
+        """The game won't let a step happen ("!goal leave the building" before Oak gives you a
+        Pokémon: he calls you back each time). A !goal is dropped, so the AI goes back to the game's
+        objective; without one the next decision is told to try something else."""
+        self.queue.clear()
+        self.progress, self.choices = [], []
+        if self.goal:
+            log.warning("Goal dropped: %s", why)
+            self.stuck = f'Gave up on "{self.goal}": {why}. The game may need something else done first.'
+            self.goal = ""
+        else:
+            log.warning("Stuck: %s", why)
+            self.stuck = f"Stuck: {why}. Try something else."
 
     def _status(self) -> str:
         """For the planner: the skill running (or how the last one ended) and the steps still waiting."""
@@ -372,12 +394,5 @@ class Engine:
                 self.progress.append((step, ended))
                 del self.progress[:-500]
                 if ended and self.progress[-3:] == [(step, ended)] * 3:  # the 9b chose a Pokédex 9 times over
-                    self.queue.clear()
-                    if self.goal:
-                        log.warning("Goal dropped: %s ended the same way 3 times in a row (%s)", step, ended)
-                        self.goal, self.progress = "", []
-                    else:
-                        log.warning("Stuck: %s ended the same way 3 times in a row (%s)", step, ended)
-                        self.stuck = f"{step} ended the same way 3 times in a row: try something else."
-                        self.progress = []
+                    self.give_up(f"{step} ended the same way 3 times in a row ({ended})")
             self.pressing = False
