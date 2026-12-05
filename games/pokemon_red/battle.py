@@ -29,11 +29,12 @@ def effectiveness(move_type: str, defender: list[str]) -> float:
     return total
 
 
-def best_move(game) -> int | None:
+def best_move(game, refused: set = frozenset()) -> int | None:
     """Which of our moves (0-3) hits hardest now: power x type effectiveness x same-type bonus,
-    only moves with PP left; the first such move when the table can't be read."""
+    only moves with PP left that the game didn't refuse (Disable); the first such move when the
+    table can't be read."""
     ours, theirs, data = fighter(game, BATTLE_MON), fighter(game, ENEMY_MON), move_data(game.rom)
-    usable = [(i, move) for i, (move, pp) in enumerate(ours.moves) if pp > 0]
+    usable = [(i, move) for i, (move, pp) in enumerate(ours.moves) if pp > 0 and i not in refused]
     if not usable:
         return None
 
@@ -76,12 +77,13 @@ def fight(game) -> str:
     forget a move to learn a new one: no)."""
     if not in_battle(game):
         return "not in a battle"
-    turns, started_in = 0, game.memory(MAP)
+    turns, started_in, picked, refused, away = 0, game.memory(MAP), None, set(), False
     for _ in range(600):
         if not in_battle(game):
             advance_text(game)  # what the trainer says after
             return outcome(game, started_in) + f" after {turns} turns"
         rows, text = tiles(game), screen_text(game)
+        away = away or not find(rows, "TYPE/")
         if find(rows, "FIGHT") and find(rows, "RUN"):
             if in_battle(game) == 1 and weak(fighter(game, BATTLE_MON), game.rom) and turns:  # tried; save it
                 if run_away(game) == "got away":
@@ -89,10 +91,14 @@ def fight(game) -> str:
             choose(game, "FIGHT") or game.press("a")
             turns += 1
         elif find(rows, "TYPE/"):  # the move list
-            i = best_move(game)
             moves = fighter(game, BATTLE_MON).moves
+            if picked and away and moves[picked[0]][1] == picked[1]:  # text, then back here, PP unspent:
+                refused.add(picked[0])  # the game refused it ("TACKLE is disabled!")
+            i = best_move(game, refused)
+            picked, away = ((i, moves[i][1]) if i is not None else None), False
             if i is None or not choose(game, MOVES[moves[i][0]]):
-                game.press("a")  # the move under the cursor
+                game.press("b" if i is None and refused else "a")  # nothing left: back, then RUN or struggle
+            continue
         elif question(rows):
             lower = text.lower()
             if "make room" in lower or "older move" in lower:  # "Delete an older move to make room for X?"
@@ -110,7 +116,7 @@ def fight(game) -> str:
         else:
             game.press("a")
             game.wait(0.3)
-    return "time up in the battle"
+    return f"time up in the battle: {screen_text(game)[-120:]}"
 
 
 def weak(mon, rom: bytes) -> bool:

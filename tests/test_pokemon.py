@@ -146,6 +146,7 @@ class Screens(LogBackend):
     def __init__(self, moves=((33, 35), (145, 30)), enemy_types=(5, 4), hp=40) -> None:
         super().__init__()
         self.page, self.at, self.used, self.hp, self.moves = "menu", "FIGHT", [], hp, list(moves)
+        self.disabled: set[int] = set()
         self.ram = {0xD057: 1, 0xD019: 21, 0xD01A: 21, 0xCFEA: enemy_types[0], 0xCFEB: enemy_types[1],
                     0xCFE5: 0x27, 0xCFF4: 0, 0xCFF5: 40, 0xD163: 1, 0xD18D: 0, 0xD18E: 30, 0xD16D: 20}
         for i, (move, pp) in enumerate(self.moves):
@@ -201,11 +202,23 @@ class Screens(LogBackend):
                 self.at = max(0, min(len(self.moves) - 1, self.at + (1 if command == "down" else -1)))
             elif command == "a":
                 move = self.moves[self.at][0]
+                if move in self.disabled:  # "TACKLE is disabled!": back to the list, nothing spent
+                    self.page, self.at = "menu", "FIGHT"
+                    return
                 self.used.append(move)
+                self.ram[0xD02D + self.at] -= 1
                 self.hp = max(0, self.hp - (20 if move == 145 else 5))
                 self.page, self.at = ("text", 0) if self.hp == 0 else ("menu", "FIGHT")
         elif self.page == "text" and command == "a":
             self.ram[0xD057] = 0
+
+
+def test_a_move_the_game_refuses_is_left_for_another():
+    """Super Nerd Miguel's Grimer disables a move: choosing it again forever ran the clock out."""
+    battle = Screens()
+    battle.disabled = {145}  # BUBBLE, the strongest
+    assert run_skill(SKILLS["fight"], game_in(battle)).startswith("the battle is over")
+    assert set(battle.used) == {33}  # TACKLE did it
 
 
 def test_fight_uses_the_strongest_move_for_the_opponent():
