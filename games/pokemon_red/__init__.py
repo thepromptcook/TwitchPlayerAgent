@@ -124,13 +124,14 @@ def answer(game, choice):
 def heal(game):
     healer = lambda name: "Pokémon Center" in name or name in HEALERS
     here = game.memory(MAP)
-    goal = here if healer(map_name(here)) else world.nearest(game, healer)
-    if goal is None:
-        return "no Pokémon Center I can get to"
-    if game.memory(MAP) != goal:
-        went = keep_going(game, lambda: world.travel(game, goal))
-        if game.memory(MAP) != goal:
-            return went
+    went, goal = "no Pokémon Center I can get to", here
+    for goal in ([here] if healer(map_name(here)) else world.nearest(game, healer)[:3]):
+        if game.memory(MAP) != goal:  # the closest may be cut off by people (Mt. Moon's fossils): the next
+            went = keep_going(game, lambda: world.travel(game, goal))
+        if game.memory(MAP) == goal:
+            break
+    else:
+        return went
     who = HEALERS.get(map_name(goal), "the nurse")
     if who not in places(game):
         return f"{who} isn't here"

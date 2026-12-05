@@ -320,12 +320,11 @@ def ways_out(game) -> list:
     return exits_from(game.rom, grid.map, grid, {position(game)}, game.memory(LAST_MAP))
 
 
-def nearest(game, wanted) -> int | None:
-    """The closest map (fewest hops) whose name `wanted(name)` accepts, e.g. a Pokémon Center."""
+def nearest(game, wanted) -> list[int]:
+    """The maps whose name `wanted(name)` accepts, e.g. Pokémon Centers, closest (fewest hops) first."""
     here, starts = game.memory(MAP), ways_out(game)
-    found = sorted((len(r), n) for n, name in enumerate(MAPS) if name and wanted(name) and n != here
-                   for r in [route(game.rom, here, starts, n)] if r is not None)
-    return found[0][1] if found else None
+    return [n for _, n in sorted((len(r), n) for n, name in enumerate(MAPS) if name and wanted(name) and n != here
+                                 for r in [route(game.rom, here, starts, n)] if r is not None)]
 
 
 def wild_cells(game) -> set[tuple[int, int]]:
