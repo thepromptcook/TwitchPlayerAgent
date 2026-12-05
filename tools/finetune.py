@@ -1,4 +1,4 @@
-"""Fine-tune a small local model on recorded decisions, so it decides the way the teacher did.
+r"""Fine-tune a small local model on recorded decisions, so it decides the way the teacher did.
 
     python tools/dataset.py                 # logs/decisions.jsonl -> logs/dataset.jsonl
     python tools/finetune.py                # -> models/pokemon/: the LoRA, then a GGUF to run
@@ -52,7 +52,8 @@ def main() -> None:
     if args.export:
         from unsloth import FastLanguageModel
         model, tokenizer = FastLanguageModel.from_pretrained(model_name=str(args.out / "lora"),
-                                                             max_seq_length=args.max_length, load_in_16bit=True)
+                                                             max_seq_length=args.max_length, load_in_4bit=False,
+                                                             load_in_16bit=True)
         return export(model, getattr(tokenizer, "tokenizer", tokenizer), args.out)
     rows = [json.loads(line) for line in args.data.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not rows:
