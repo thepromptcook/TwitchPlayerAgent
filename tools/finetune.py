@@ -11,7 +11,10 @@ Then run it, either way:
 
 Needs Unsloth on the PC with the GPU, in its own Python environment (see
 https://unsloth.ai/docs/get-started/install/windows-installation: PyTorch with CUDA first, then
-`pip install unsloth`). Defaults to Qwen3.5-2B: a 16-bit LoRA of it fits an 8 GB GPU (the 4B needs
+`pip install unsloth`). Windows: turn on long paths once (an admin PowerShell:
+`New-ItemProperty -Path HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem -Name LongPathsEnabled
+-Value 1 -PropertyType DWORD -Force`), or the GGUF step can't unpack llama.cpp; `--export` redoes
+only that step. Defaults to Qwen3.5-2B: a 16-bit LoRA of it fits an 8 GB GPU (the 4B needs
 about 10 GB; Unsloth advises against 4-bit training for Qwen3.5). This round is text only: the
 model learns from the status it reads, which already says everything; the recorded screens are
 for a later round. Only the answers are learned (the prompt's tokens don't count), and the
@@ -44,7 +47,13 @@ def main() -> None:
     p.add_argument("--epochs", type=float, default=2)
     p.add_argument("--max-length", type=int, default=4096, help="tokens per example (lower it if memory runs out)")
     p.add_argument("--four-bit", action="store_true", help="4-bit (QLoRA): fits bigger models, worse for Qwen3.5")
+    p.add_argument("--export", action="store_true", help="no training: make the GGUF from <out>/lora again")
     args = p.parse_args()
+    if args.export:
+        from unsloth import FastLanguageModel
+        model, tokenizer = FastLanguageModel.from_pretrained(model_name=str(args.out / "lora"),
+                                                             max_seq_length=args.max_length, load_in_16bit=True)
+        return export(model, getattr(tokenizer, "tokenizer", tokenizer), args.out)
     rows = [json.loads(line) for line in args.data.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not rows:
         raise SystemExit(f"No examples in {args.data}: run tools/dataset.py after a recorded run")
@@ -75,9 +84,15 @@ def main() -> None:
     trainer.train()
     model.save_pretrained(str(args.out / "lora"))  # saved first: an export problem loses no training
     template.save_pretrained(str(args.out / "lora"))
-    model.save_pretrained_gguf(str(args.out), template, quantization_method="q4_k_m")
-    print(f"Done: {args.out}. Run it with Ollama (ollama create pokemon -f {args.out}/Modelfile) or "
-          f"llama-server (-m {args.out}/<the .gguf> --jinja --port 8081, [ai] provider = \"openai\").")
+    export(model, template, args.out)
+
+
+def export(model, tokenizer, out: Path) -> None:
+    """The GGUF (q4_k_m) Ollama or llama.cpp runs. Unsloth fetches llama.cpp for it: on Windows
+    that needs long paths turned on (its zip has deep folders), see the README."""
+    model.save_pretrained_gguf(str(out), tokenizer, quantization_method="q4_k_m")
+    print(f"Done: {out}. Run it with Ollama (ollama create pokemon -f {out}/Modelfile) or "
+          f"llama-server (-m {out}/<the .gguf> --jinja --port 8081, [ai] provider = \"openai\").")
 
 
 if __name__ == "__main__":
