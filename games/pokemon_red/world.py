@@ -457,7 +457,7 @@ def travel(game, goal: int) -> str:
     """Walks map by map to another map, along ways the cartridge's maps say can be walked."""
     if not headers(game.rom):
         return "can't read the maps from this cartridge"
-    said = None
+    said, closed = None, set()  # exits people stand in the way of (Mt. Moon's fossils): try another
     for _ in range(40):
         here = game.memory(MAP)
         if here != goal and here != said:
@@ -465,7 +465,7 @@ def travel(game, goal: int) -> str:
             said = here
         if here == goal:
             return f"arrived in {map_name(goal)} at x {position(game)[0]}, y {position(game)[1]}"
-        hops = route(game.rom, here, ways_out(game), goal)
+        hops = route(game.rom, here, [w for w in ways_out(game) if (here, w[0]) not in closed], goal)
         if not hops:
             return f"no way from here in {map_name(here)} to {map_name(goal)} that I know of"
         hop, to = hops[0]
@@ -479,6 +479,9 @@ def travel(game, goal: int) -> str:
             why = walk_to(game, doors, {(x, y) for x, y, _ in here_warps} - doors)
             if not why and game.memory(MAP) == here:
                 through(game, position(game))
+        if why == "no way there from here" and game.memory(MAP) == here and (here, hop) not in closed:
+            closed.add((here, hop))  # the walls allow it, people don't: the next best way
+            continue
         if why:
             return f"stopped in {map_name(game.memory(MAP))} on the way to {map_name(goal)}: {why}"
         if game.memory(MAP) == here:
