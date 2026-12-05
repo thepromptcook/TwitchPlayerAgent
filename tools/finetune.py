@@ -3,11 +3,9 @@ r"""Fine-tune a small local model on recorded decisions, so it decides the way t
     python tools/dataset.py                 # logs/decisions.jsonl -> logs/dataset.jsonl
     python tools/finetune.py                # -> models/pokemon/: the LoRA, then a GGUF to run
 
-Then run it, either way:
-    ollama create pokemon -f models/pokemon/Modelfile      # if Unsloth wrote one and Ollama loads it
-        [ai] provider = "ollama", model = "pokemon"
-    llama-server -m models/pokemon/<the .gguf> --jinja --port 8081   # llama.cpp, if Ollama won't
-        [ai] provider = "openai"
+Then run it with llama.cpp's server (Unsloth installs it while exporting; it writes no Ollama
+Modelfile for Qwen3.5) and point the bot at it with [ai] provider = "openai":
+    & $HOME\.unsloth\llama.cpp\build\bin\Release\llama-server.exe -m models\pokemon_gguf\Qwen3.5-2B.Q4_K_M.gguf --jinja --port 8081
 
 Needs Unsloth on the PC with the GPU, in its own Python environment (see
 https://unsloth.ai/docs/get-started/install/windows-installation: PyTorch with CUDA first, then
@@ -92,8 +90,8 @@ def export(model, tokenizer, out: Path) -> None:
     """The GGUF (q4_k_m) Ollama or llama.cpp runs. Unsloth fetches llama.cpp for it: on Windows
     that needs long paths turned on (its zip has deep folders), see the README."""
     model.save_pretrained_gguf(str(out), tokenizer, quantization_method="q4_k_m")
-    print(f"Done: {out}. Run it with Ollama (ollama create pokemon -f {out}/Modelfile) or "
-          f"llama-server (-m {out}/<the .gguf> --jinja --port 8081, [ai] provider = \"openai\").")
+    print(f"Done: the GGUF is in {out}_gguf. Run it with llama.cpp's llama-server (-m <that .gguf> --jinja "
+          f"--port 8081) and [ai] provider = \"openai\".")
 
 
 if __name__ == "__main__":
