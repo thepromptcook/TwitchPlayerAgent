@@ -13,8 +13,10 @@
   weak), `walk <way> [all the way]`, `fight`, `run_away`, `advance_text`, `fast_options`.
 - No `!goal`: the goal is `objective(game)` = `story.next_step(game)`, worked out from the save
   each turn: event flags (`D747`, pret/pokered `constants/event_constants.asm`), the team, the map
-  and the bag. It names one step and the skill steps that do it; `options` lists those first. The
-  model can't answer `done` for it. A `!goal` overrides it and can be finished with `done`.
+  and the bag. It names one step, and `suggest` the skill steps that do it (offered first with
+  `[ai] guidance = "steps"`); `milestone` is the coarse goal for "goals" ("Beat Brock, the gym
+  leader of Pewter City."). The model can't answer `done` for either. A `!goal` overrides them and
+  can be finished with `done`.
 - `options(game)` is the only list the model may pick from. One option is taken by the engine
   without a model call (`AUTO:`): text or a scene → `advance_text`; a trainer battle → `fight`; a
   menu → `b` (close it); the game's options not fast yet → `fast_options` (pokes `wOptions` `D355`

@@ -121,7 +121,7 @@ def test_the_story_works_out_the_next_step_from_the_save():
     assert step(game)[1] == ["travel_to Route 1"]
     kanto.ram[0xD747] = 1  # followed Oak into his lab
     assert step(game)[1] == ["travel_to Oak's Lab"]
-    assert POKEMON.options(game)[0] == "travel_to Oak's Lab"  # the story's step comes first
+    assert POKEMON.suggest(game) == ["travel_to Oak's Lab"]  # offered first with [ai] guidance = "steps"
     kanto.map, kanto.x, kanto.y = 40, 5, 6
     assert step(game)[1] == ["talk_to a Poké Ball at x 8, y 3", "answer yes"]  # Bulbasaur
     kanto.ram[0xD747 + 0x22 // 8] = 0b1100  # got a starter, battled the rival
@@ -286,7 +286,7 @@ def test_text_and_scenes_are_played_through_without_asking_the_model():
     game = game_in(oak)
     assert POKEMON.options(game) == ["advance_text"]
     assert "waited through a scene" in run_skill(SKILLS["advance_text"], game)
-    assert oak.stages == ["free"] and "travel_to Route 1" in POKEMON.options(game)
+    assert oak.stages == ["free"] and POKEMON.suggest(game) == ["travel_to Route 1"]
 
     e = Engine(make_cfg(ai={"enabled": True, "window_seconds": 0.05}))
     client = FakeClient({"summary": "Going north.", "steps": ["walk up"]})
@@ -307,3 +307,18 @@ def test_text_and_scenes_are_played_through_without_asking_the_model():
         agent.Game.wait = real_wait
     assert oak.stages == ["free"]  # played through before the model was asked anything
     assert "Nothing is running now: answer at least one step." in client.calls[0]["messages"][0]["content"]
+
+
+def test_guidance_sets_how_much_the_story_helps():
+    """"steps": the next step, offered first; "goals": only the milestone, and the model chooses."""
+    sent = {}
+    for guidance in ("steps", "goals", "none"):
+        e = Engine(make_cfg(ai={"enabled": True, "guidance": guidance}))
+        client = FakeClient({"summary": "ok", "steps": ["walk up"]})
+        e.planner = Planner(e.cfg, client, e.skills)
+        asyncio.run(e._decide(Kanto(37, 4, 5)))
+        call = client.calls[0]
+        sent[guidance] = (call["messages"][0]["content"], call["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"])
+    assert "<goal>Walk north out of Pallet Town" in sent["steps"][0] and sent["steps"][1][0] == "travel_to Route 1"
+    assert "<goal>Meet Professor Oak" in sent["goals"][0] and "travel_to Route 1" not in sent["goals"][1]
+    assert "<goal>Play the game to its end" in sent["none"][0]

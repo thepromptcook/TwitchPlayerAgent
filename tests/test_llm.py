@@ -83,6 +83,18 @@ def test_previous_summary_is_passed_on():
     assert "heading to the gym" in client.calls[1]["messages"][0]["content"]
 
 
+def test_each_decision_is_recorded_to_learn_from(tmp_path):
+    cfg = ai_cfg()
+    cfg.ai.record = str(tmp_path / "decisions.jsonl")
+    p = Planner(cfg, FakeClient(*[{"summary": "to the gym", "steps": ["up"]}] * 2))
+    p.add(msg("a", "gym"))
+    asyncio.run(p.decide("beat Brock"))
+    asyncio.run(p.decide("beat Brock"))
+    lines = [json.loads(line) for line in open(cfg.ai.record, encoding="utf-8")]
+    assert "system" in lines[0] and len(lines) == 3  # the system prompt once, then each decision
+    assert "<goal>beat Brock</goal>" in lines[1]["read"] and lines[1]["answer"]["steps"] == ["up"]
+
+
 def test_a_new_goal_starts_without_the_old_summary():
     """After "!goal walk down" the owner's 9b copied the story's plan from the previous summary."""
     e = Engine(make_cfg(ai={"enabled": True}))

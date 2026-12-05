@@ -34,7 +34,9 @@ class View:
     frame: Frame | None = None
     state: str = ""
     options: list[str] = dc_field(default_factory=list)  # the steps that make sense now; [] = all
-    objective: str = ""  # what to do next when no !goal is set (Pokémon: the story)
+    objective: str = ""  # what to do next when no !goal is set (Pokémon: the story's next step)
+    milestone: str = ""  # the bigger goal it's part of ("Beat Brock"), for [ai] guidance = "goals"
+    suggest: list[str] = dc_field(default_factory=list)  # the steps that do the objective, offered first
 
 
 class Engine:
@@ -289,7 +291,9 @@ class Engine:
 
     async def _decide(self, backend: Backend) -> None:
         view = await asyncio.to_thread(self.view, backend)
-        goal = self.goal or view.objective
+        goal = self.goal or self._own_goal(view)
+        if self.cfg.ai.guidance == "steps" and view.suggest:  # the game's own next step, first
+            view.options = list(dict.fromkeys(view.suggest + view.options))
         if goal != self.working_on:  # a new goal, or the story moved on: count afresh
             self.working_on, self.progress = goal, []
             self.planner.previous = ""  # the 9b kept doing the story's steps after "!goal walk down"
@@ -328,6 +332,14 @@ class Engine:
             log.warning("Stuck: %s", why)
             self.stuck = f"Stuck: {why}. Try something else."
 
+    def _own_goal(self, view: View) -> str:
+        """The goal without a !goal, by [ai] guidance: the game's next step ("steps"), only the
+        milestone it's part of ("goals"), or nothing to go on ("none": the model works it out)."""
+        if not (view.objective or view.milestone):
+            return ""
+        return {"steps": view.objective, "goals": view.milestone or view.objective,
+                "none": "Play the game to its end: work out what to do next yourself."}[self.cfg.ai.guidance]
+
     def _status(self) -> str:
         """For the planner: the skill running (or how the last one ended) and the steps still waiting."""
         notes = [f"Running {self.running}." if self.running else f"Last skill: {self.outcome}." if self.outcome else "",
@@ -352,12 +364,12 @@ class Engine:
         """The picture (with [ai].screenshots) and what the skills file's hooks read from the game."""
         game, view = Game(backend, self.screen, threading.Event(), seconds=5), View()
         view.frame = self.screen.get() if self.cfg.ai.screenshots else None
-        for name in ("state", "objective", "options"):
+        for name in ("state", "objective", "milestone", "options", "suggest"):
             if self.hook(name) is None:
                 continue
             try:
                 value = self.hook(name)(game)
-                setattr(view, name, list(value) if name == "options" else value)
+                setattr(view, name, list(value) if name in ("options", "suggest") else value)
             except NotImplementedError:  # no emulator memory (a dry run)
                 pass
             except Exception:  # a bug in the skills file: the rest of the view still counts

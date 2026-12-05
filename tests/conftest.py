@@ -1,10 +1,21 @@
 """Shared test helpers: `from conftest import FakeClient, drain, gta_cfg, make_cfg, msg`."""
 
+from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from twitchplayeragent.chat import ChatMessage
 from twitchplayeragent.config import Config, load_config
-from twitchplayeragent.llm import TOOL_NAME
+from twitchplayeragent.llm import TOOL_NAME, Planner
+
+
+@pytest.fixture(autouse=True)
+def no_decision_log(monkeypatch):
+    """Tests don't add to logs/decisions.jsonl; one that sets an absolute [ai].record still records."""
+    real = Planner.record
+    monkeypatch.setattr(Planner, "record", lambda self, entry: real(self, entry)
+                        if Path(self.cfg.ai.record).is_absolute() else None)
 
 
 def msg(user: str, text: str, mod: bool = False) -> ChatMessage:

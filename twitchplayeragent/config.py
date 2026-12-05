@@ -61,6 +61,8 @@ class AIConfig:
     window_seconds: float = 10.0
     max_presses: int = 9
     screenshots: bool = False
+    guidance: str = "steps"
+    record: str = "logs/decisions.jsonl"
 
 
 @dataclass
@@ -70,6 +72,7 @@ class PyBoyConfig:
     autosave_minutes: float = 5.0
     window: str = "SDL2"
     scale: int = 4
+    speed: int = 1
     window_keyboard: bool = False
 
 
@@ -225,6 +228,7 @@ class Config:
             (meter.start_mode in ("anarchy", "democracy"), "[meter].start_mode must be 'anarchy' or 'democracy'"),
             (0 < meter.to_democracy <= 1 and 0 < meter.to_anarchy <= 1, "[meter] thresholds must be between 0 and 1"),
             (ai.provider in ("claude", "ollama"), "[ai].provider must be 'claude' or 'ollama'"),
+            (ai.guidance in ("steps", "goals", "none"), "[ai].guidance must be 'steps', 'goals' or 'none'"),
             (ai.window_seconds > 0 and ai.max_presses >= 1, "[ai] window_seconds and max_presses must be positive"),
         ])
 

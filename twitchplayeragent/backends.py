@@ -224,7 +224,7 @@ class PyBoyBackend(Backend):
         # muting it keeps the overlay's sound and stops Desktop Audio doubling it.
         pyboy = PyBoy(str(rom), window=self.cfg.window, scale=self.cfg.scale,
                       no_input=not self.cfg.window_keyboard, sound_volume=0 if self.on_audio else 100)
-        pyboy.set_emulation_speed(1)  # real time
+        pyboy.set_emulation_speed(self.cfg.speed)  # 1: real time
         state = Path(self.cfg.state_file)
         if state.is_file():
             with open(state, "rb") as fh:

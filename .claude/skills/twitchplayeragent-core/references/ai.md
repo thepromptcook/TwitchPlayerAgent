@@ -11,8 +11,19 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   (a `!goal`, or the skills' `objective` hook) it decides again as soon as its steps are done (0.5 s
   apart at least), and never while steps of its plan are still waiting unless chat spoke. A failed
   call is logged and the game left as it is.
-- `Engine.view(backend)` reads the hooks into a `View`: `state`, `objective`, `options`, and with
-  `[ai].screenshots` (off by default; GTA's file turns it on) a PNG of the screen (`Frame.png`).
+- `Engine.view(backend)` reads the hooks into a `View`: `state`, `objective`, `milestone`,
+  `options`, `suggest`, and with `[ai].screenshots` (off by default; GTA's file turns it on) a PNG
+  of the screen (`Frame.png`).
+- `[ai] guidance` sets how much the game's own planner helps without a `!goal`: "steps" (default)
+  the goal is `objective` and `suggest`'s steps go first in the options; "goals" the goal is only
+  `milestone`, no suggestions; "none" a fixed "play the game to its end" (`Engine._own_goal`). The
+  way toward one model playing alone: record good "steps" runs, fine-tune, lower the guidance.
+- `[ai] record` (default `logs/decisions.jsonl`): `Planner.record` writes the run's system prompt
+  once, then each decision's input, options and answer as JSON lines, to fine-tune a local model
+  on. Tests record nothing (an autouse fixture in conftest) unless the path is absolute.
+- `tools/checkpoints.py saves/x.state ...`: replays `!save` checkpoints headless at
+  `[backend.pyboy] speed` 4 from a copy, until `milestone` changes or `--minutes` run out; one row
+  each in `logs/checkpoints.csv`. PyBoy only.
 - One option and no chat: the engine runs it without a model call (`AUTO:` in the log). Pokémon
   uses this for text and scenes, which the owner's 9b left on screen for minutes.
 - Input: `<goal>` (the streamer's `!goal`, else the objective), `<done_so_far>` (`Engine.progress`
@@ -71,7 +82,8 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `@skill("what it does, for the planner", seconds=20)`. A skill written `run(game, target)`
   (`Skill.takes_target`) is a step like "talk_to Professor Oak": the press worker splits at the
   first space. Optional hooks: `state(game)`, `options(game)` (the steps that make sense now),
-  `objective(game)` (the goal without a `!goal`), `look(game)` (extra for `!look`). Skill names
+  `objective(game)` (the goal without a `!goal`), `milestone(game)`, `suggest(game)` (see
+  guidance), `look(game)` (extra for `!look`). Skill names
   must not clash with commands. GTA: minimap route reading + `drive_route`, `run_route`,
   `shoot_nearest`, `pick_lock`.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`), `press(*commands)` in chat words,

@@ -15,6 +15,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from .agent import Frame, Skill
 from .chat import ChatMessage
@@ -189,6 +190,23 @@ class Planner:
         self.system = build_system(cfg, skills)
         self.previous = ""
         self.buffer: list[ChatMessage] = []
+        self.recorded = False  # the system prompt goes first in [ai].record, once a run
+
+    def record(self, entry: dict) -> None:
+        """One decision as a JSON line in [ai].record: what a model read and answered, to learn from
+        (fine-tuning a local model on good runs). The run's system prompt comes first."""
+        if not self.cfg.ai.record:
+            return
+        try:
+            path = Path(self.cfg.ai.record)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with open(path, "a", encoding="utf-8") as fh:
+                if not self.recorded:
+                    fh.write(json.dumps({"system": self.system, "model": model_name(self.cfg)}) + "\n")
+                    self.recorded = True
+                fh.write(json.dumps({"time": time.time(), **entry}, ensure_ascii=False) + "\n")
+        except OSError as exc:
+            log.warning("Can't record decisions to %s: %s", self.cfg.ai.record, exc)
 
     def add(self, msg: ChatMessage) -> None:
         self.buffer.append(msg)
@@ -234,6 +252,7 @@ class Planner:
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
         self.previous = summary or self.previous
+        self.record({"read": content, "options": allowed, "answer": {"summary": summary, "steps": steps}})
         log.info("AI (%.1f s): %s -> %s", time.monotonic() - started, summary, counted(steps) or "carry on")
         return summary, steps
 

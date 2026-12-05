@@ -44,6 +44,10 @@ ollama_url = "http://localhost:11434"
 window_seconds = 10     # seconds between decisions
 max_presses = 9         # steps (commands or skills) per decision
 screenshots = false     # send a picture of the game with each decision (Pokémon reads its memory instead; GTA needs it)
+# How much the game's own planner helps (Pokémon): "steps" names the next step and offers it first,
+# "goals" only the next milestone ("beat Brock"), "none" nothing: the model works it out
+guidance = "steps"
+record = "logs/decisions.jsonl"  # every decision (what the model read and answered), to learn from; "" = off
 
 [backend]
 type = "pyboy"          # "pyboy" (built-in emulator), "keyboard" (external emulator) or "log";
@@ -57,6 +61,7 @@ state_file = "saves/pokemon_red.state"  # autosaved and resumed on start; delete
 autosave_minutes = 5
 window = "SDL2"                         # "null" runs headless
 scale = 4
+speed = 1                               # emulation speed (0: as fast as it goes; tools/checkpoints.py uses 4)
 window_keyboard = false                 # true: your keyboard also plays when the game window is focused
 
 [backend.keyboard]

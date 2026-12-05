@@ -61,6 +61,22 @@ def spot(game, where: tuple[int, int], fallback: str) -> str:
     return next((name for name, at in places(game).items() if at == where), fallback)
 
 
+def milestone(game) -> str:
+    """The part of the story you're in, without saying how to do it."""
+    if not flag(game, FOLLOWED_OAK):
+        return "Meet Professor Oak: he stops you on your way out of Pallet Town."
+    if not flag(game, GOT_STARTER):
+        return "Choose your first Pokémon in Professor Oak's lab."
+    if not flag(game, BATTLED_RIVAL):
+        return "Battle your rival in Professor Oak's lab."
+    if not flag(game, GOT_POKEDEX):
+        return "Fetch Oak's Parcel from the Poké Mart in Viridian City and bring it to Professor Oak."
+    for g in GYMS:
+        if not flag(game, g["beaten"]):
+            return f"Beat {g['leader']}, the gym leader of {g['town']}."
+    return next((what for done, what in LATER if not flag(game, done)), "")
+
+
 def next_step(game) -> tuple[str, list[str]]:
     """(what to do next, the steps that do it), or ("", []) past the end of the written story."""
     here = map_name(game.memory(MAP))

@@ -18,6 +18,8 @@ file (or package: a folder with __init__.py, e.g. games/pokemon_red/) may also d
 - state(game) -> str: what the planner reads about the game with each decision;
 - options(game) -> list[str]: the steps that make sense now (default: every command and skill);
 - objective(game) -> str: what to do next when the streamer set no !goal (e.g. the story);
+- milestone(game) -> str: the bigger goal that step is part of, for [ai] guidance = "goals";
+- suggest(game) -> list[str]: the steps that do the objective, offered first with guidance "steps";
 - look(game) -> str: more detail for the streamer's !look (e.g. a map of the walls).
 See references/ai.md in the core skill.
 """

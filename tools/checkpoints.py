@@ -1,0 +1,114 @@
+"""Replay checkpoints with the AI and see how far it gets, without watching the stream.
+
+    !save brock                                      # during a run: keeps saves/brock.state
+    python tools/checkpoints.py saves/brock.state saves/mtmoon.state --minutes 20
+
+Each checkpoint runs headless at 4x speed from a copy (the checkpoint is never overwritten), with
+your config.toml and the AI on, until the game's milestone changes (it got there) or the time is
+up. One line per run goes to logs/checkpoints.csv: when, checkpoint, model, guidance, the milestone
+it started on, the one it ended on, whether it got past, minutes. Its decisions go to [ai].record
+like any run's, and logs/last-run.log is the last checkpoint's log. Pokémon only: a console game
+can't be put back to a saved moment.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import csv
+import shutil
+import sys
+import threading
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from twitchplayeragent.__main__ import setup_logging  # noqa: E402
+from twitchplayeragent.agent import Game  # noqa: E402
+from twitchplayeragent.backends import make_backend  # noqa: E402
+from twitchplayeragent.config import load_config  # noqa: E402
+from twitchplayeragent.engine import Engine  # noqa: E402
+from twitchplayeragent.llm import model_name, unavailable  # noqa: E402
+
+RESULTS = Path("logs/checkpoints.csv")
+
+
+def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int) -> tuple[str, str, float]:
+    """(milestone at the start, milestone at the end, minutes taken) for one checkpoint."""
+    cfg = load_config(configs)
+    cfg.ai.enabled, cfg.overlay.enabled = True, False
+    p = cfg.backend.pyboy
+    p.window, p.speed, p.state_file = "null", speed, "logs/checkpoint-run.state"
+    Path(p.state_file).parent.mkdir(exist_ok=True)
+    shutil.copy(checkpoint, p.state_file)  # autosave and quitting write to the copy
+    backend, engine, stop = make_backend(cfg), Engine(cfg), threading.Event()
+    where = engine.hook("milestone") or engine.hook("objective")
+    seen = {"start": "", "end": ""}
+
+    async def nobody_chats():
+        while not stop.is_set():
+            await asyncio.sleep(0.5)
+        return
+        yield
+
+    def play() -> None:
+        try:
+            asyncio.run(engine.run(nobody_chats(), backend))
+        finally:
+            stop.set()
+
+    def watch() -> None:  # the milestone, every 2 s: a new one means it got there
+        game, deadline = Game(backend, engine.screen, threading.Event(), seconds=1e9), time.monotonic() + 60 * minutes
+        while not stop.is_set() and time.monotonic() < deadline:
+            try:
+                now = where(game)
+            except NotImplementedError:  # the emulator isn't up yet
+                now = ""
+            seen["start"] = seen["start"] or now
+            seen["end"] = now or seen["end"]
+            if seen["start"] and now and now != seen["start"]:
+                break
+            time.sleep(2)
+        stop.set()
+
+    began = time.monotonic()
+    backend.start()
+    threading.Thread(target=play, daemon=True).start()
+    threading.Thread(target=watch, daemon=True).start()
+    backend.run_main_loop(stop)
+    backend.stop()
+    return seen["start"], seen["end"], (time.monotonic() - began) / 60
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("checkpoints", nargs="+", type=Path, help="saves/<name>.state files from !save")
+    p.add_argument("-c", "--config", action="append", help="default: config.toml")
+    p.add_argument("--minutes", type=float, default=20, help="time limit for each checkpoint")
+    p.add_argument("--speed", type=int, default=4, help="emulation speed (0: as fast as it goes)")
+    args = p.parse_args()
+    configs = args.config or (["config.toml"] if Path("config.toml").is_file() else [])
+    cfg = load_config(configs)
+    problem = unavailable(cfg)
+    if problem:
+        raise SystemExit(f"The AI can't run: {problem}")
+    new, listener = not RESULTS.is_file(), setup_logging(False)
+    for checkpoint in args.checkpoints:
+        start, end, took = replay(configs, checkpoint, args.minutes, args.speed)
+        got_past = bool(start and end and end != start)
+        print(f"{checkpoint.name}: {'got past' if got_past else 'stuck on'} \"{start}\" in {took:.1f} min"
+              + (f" (now: {end})" if got_past else ""))
+        RESULTS.parent.mkdir(exist_ok=True)
+        with open(RESULTS, "a", newline="", encoding="utf-8") as fh:
+            row = csv.writer(fh)
+            if new:
+                row.writerow(["when", "checkpoint", "model", "guidance", "started on", "ended on", "got past", "minutes"])
+                new = False
+            row.writerow([time.strftime("%Y-%m-%d %H:%M"), checkpoint.name, model_name(cfg), cfg.ai.guidance,
+                          start, end, got_past, f"{took:.1f}"])
+    listener.stop()
+
+
+if __name__ == "__main__":
+    main()

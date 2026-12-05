@@ -94,6 +94,13 @@ own options to fast text and no battle animations. Give it something else with
 - **`"claude"`**: `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`; billed separately from
   a claude.ai subscription.
 
+Toward one AI playing it alone: every decision is recorded in `logs/decisions.jsonl` (to fine-tune
+a local model on good runs), and `[ai] guidance` sets how much the game's own planner helps:
+`"steps"` (the next step, offered first), `"goals"` (only the next milestone, like "beat Brock"),
+`"none"`. To compare models or settings without watching, keep checkpoints with `!save brock` and
+replay them headless and 4x faster: `python tools/checkpoints.py saves/brock.state --minutes 20`
+(results in `logs/checkpoints.csv`).
+
 When it does something odd: type `!look` in the terminal to log exactly what it sees (Pokémon
 draws a map of the walls around the player), and send `logs/last-run.log`: it has every decision,
 what the AI read and what it answered. `!save name` keeps the game as it is in

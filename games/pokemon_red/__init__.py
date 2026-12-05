@@ -220,6 +220,19 @@ def objective(game) -> str:
     return story.next_step(game)[0]
 
 
+def milestone(game) -> str:
+    """The part of the story that step belongs to ("Beat Brock..."), for [ai] guidance = "goals"."""
+    return story.milestone(game)
+
+
+def suggest(game) -> list[str]:
+    """The skill steps that do the story's next step, offered first with [ai] guidance = "steps"
+    (only when free to walk: text, a battle or a question has its own short list)."""
+    if in_battle(game) or text_up(game) or scene(game) or game.memory(OPTIONS) != FAST:
+        return []
+    return story.next_step(game)[1]
+
+
 def options(game) -> list[str]:
     """The steps that make sense now, so a small model picks from a short list. One step is taken
     without asking it (the engine's AUTO): text, a scene, a trainer battle, a menu to close."""
@@ -234,8 +247,7 @@ def options(game) -> list[str]:
         return ["advance_text"]
     if game.memory(OPTIONS) != FAST:
         return ["fast_options"]
-    found = list(story.next_step(game)[1])
-    here = game.memory(MAP)
+    found, here = [], game.memory(MAP)
     try:
         found += [f"travel_to {map_name(to)}" for _, to, _ in world.ways_out(game) if to != here]
     except Exception:  # no cartridge data: walking still works
