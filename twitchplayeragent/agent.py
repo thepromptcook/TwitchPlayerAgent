@@ -193,13 +193,16 @@ class Game:
         return self.backend.rom()
 
     def wait(self, seconds: float) -> None:
-        end = time.monotonic() + seconds
+        """Waits `seconds` of game time: emulator frames where the backend counts them (PyBoy), so
+        a faster emulator waits less, else the clock. Never longer than twice the time, plus a bit."""
+        until = None if getattr(self.backend, "frames", None) is None else self.backend.frames + round(60 * seconds)
+        end = time.monotonic() + (seconds if until is None else 2 * seconds + 0.5)
         while True:
             self._check()
             left = end - time.monotonic()
-            if left <= 0:
+            if left <= 0 or until is not None and self.backend.frames >= until:
                 return
-            time.sleep(min(0.05, left))
+            time.sleep(min(0.05 if until is None else 0.005, left))
 
     def tick(self) -> None:
         """Wait for the next frame, `fps` times a second."""

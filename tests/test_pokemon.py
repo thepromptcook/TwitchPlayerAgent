@@ -133,8 +133,8 @@ def test_the_story_works_out_the_next_step_from_the_save():
     for event in (0x39, 0x25):  # the parcel, the Pokédex
         address = 0xD747 + event // 8
         kanto.ram[address] = kanto.ram.get(address, 0) | 1 << event % 8
-    assert step(game)[1] == ["travel_to Viridian Forest", "train"]  # level 6, TACKLE only: needs 19 for Brock
-    give_team(kanto, level=14, moves=((33, 35), (22, 10)))  # VINE WHIP: 14 is enough
+    assert step(game)[1] == ["travel_to Route 2", "train"]  # level 6, TACKLE only: needs 19 for Brock
+    give_team(kanto, level=13, moves=((33, 35), (22, 10)))  # VINE WHIP: 13 is enough
     assert step(game)[1] == ["travel_to Pewter Gym"]
 
 

@@ -32,10 +32,12 @@ Followed Oak (`$00`) → starter (`$22`): Bulbasaur, the ball at x 8, y 3 (text 
 x 7 is Squirtle, x 6 Charmander); grass beats Brock and Misty → rival in the lab (`$23`) → heal
 when the lead is under half HP or out of PP for hitting moves → Oak's Parcel at Viridian Mart
 (`$39`) → Pokédex from Oak at x 5, y 2 (`$25`) → each leader in `GYMS` (Brock `$77`, Misty `$BF`):
-- target level = their ace's level (Onix 14, Starmie 21) with a move that's super effective on it,
-  five more without one (recomputed each turn: Bulbasaur learns Vine Whip at 13);
-- far behind (more than 5 short) before setting out: train `on_the_way` (Viridian Forest, Route
-  3); short once in the town: train `near` it (Viridian Forest, Route 4's east part);
+- target level = one under their ace's (Onix 14, Starmie 21) with a move that's super effective
+  on it, five over without one (recomputed each turn: Bulbasaur learns Vine Whip at 13);
+- far behind (more than 5 short) before setting out: train `on_the_way` (Route 2, Route 3); short
+  once in the town: train `near` it (Route 2, Route 4's east part). Picked by the cartridge's wild
+  data (`WildDataPointers` `$CEEB`: a rate byte, then 10 level/species pairs): Routes 1, 2, 22, 24
+  rate 25 (a battle every ~10 steps), Routes 3 and 4 rate 20, Mt. Moon 10, Viridian Forest 8;
 - in the town: heal to full HP, and PP when the super effective moves have under 5, then the gym,
   then `talk_to` the leader;
 - Mt. Moon B2F: the two fossils stand in the only way through (checked on the cartridge); taking

@@ -100,7 +100,10 @@ fine-tuning set (`logs/dataset.jsonl`) for a local vision model; and `[ai] guida
 `"steps"` (the next step, offered first), `"goals"` (only the next milestone, like "beat Brock"),
 `"none"`. To compare models or settings without watching, keep checkpoints with `!save brock` and
 replay them headless and 4x faster: `python tools/checkpoints.py saves/brock.state --minutes 20`
-(results in `logs/checkpoints.csv`).
+(results in `logs/checkpoints.csv`). To record runs to learn from without waiting on a model, let
+the game's own planner play as fast as the emulator goes: `python tools/checkpoints.py
+saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120`. Skills wait in game
+time, so `[backend.pyboy] speed = 2` (or more) speeds up a normal run too.
 
 When it does something odd: type `!look` in the terminal to log exactly what it sees (Pokémon
 draws a map of the walls around the player), and send `logs/last-run.log`: it has every decision,

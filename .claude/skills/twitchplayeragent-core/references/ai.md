@@ -26,8 +26,13 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   planner is the teacher). Tests record nothing (an autouse fixture in conftest) unless the path
   is absolute.
 - `tools/checkpoints.py saves/x.state ...`: replays `!save` checkpoints headless at
-  `[backend.pyboy] speed` 4 from a copy, until `milestone` changes or `--minutes` run out; one row
-  each in `logs/checkpoints.csv`. PyBoy only.
+  `[backend.pyboy] speed` 4 from a copy, until `milestone` changes (`--milestones N` of them) or
+  `--minutes` run out; one row each in `logs/checkpoints.csv`. PyBoy only. `--teacher` sets
+  `[ai] provider = "teacher"`: no model, `Planner.decide` answers the game's `suggested` steps (else
+  the first option), recorded like any decision: checks the skills and story fast, and with
+  `--speed 0` records runs to fine-tune on far faster than real time.
+- `Game.wait` counts emulator frames when the backend has `frames` (PyBoy), capped at twice the
+  clock time: skills wait in game time, so a faster `speed` makes them faster too.
 - One option and no chat: the engine runs it without a model call (`AUTO:` in the log). Pokémon
   uses this for text and scenes, which the owner's 9b left on screen for minutes.
 - Input: `<goal>` (the streamer's `!goal`, else the objective), `<done_so_far>` (`Engine.progress`

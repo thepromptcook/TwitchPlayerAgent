@@ -106,6 +106,40 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     assert json.loads(second["messages"][2]["content"])["steps"] == ["up"]
 
 
+def test_the_teacher_takes_the_games_own_step_without_a_model():
+    """[ai] provider = "teacher": no model call, the suggestion (or the first option) is played,
+    and recorded like any decision: fast runs to learn from, and a check of the game's own planner."""
+    cfg = ai_cfg()
+    cfg.ai.provider = "teacher"
+    assert unavailable(cfg) == ""
+    p = Planner(cfg, client=None)
+    assert asyncio.run(p.decide("beat Brock", options=["walk up", "travel_to Route 2"], suggested=["travel_to Route 2"]))[1] == ["travel_to Route 2"]
+    assert asyncio.run(p.decide("beat Brock", options=["answer yes", "answer no"]))[1] == ["answer yes"]
+
+
+def test_skills_wait_in_game_time_when_the_emulator_counts_frames():
+    """At 4x emulation a skill's "wait 1 s" is a quarter second: waits count frames, not the clock."""
+    import threading as th
+    import time as t
+    from twitchplayeragent.agent import Game, Screen
+
+    class Fast(LogBackend):
+        frames = 0
+
+    backend, stop = Fast(), th.Event()
+
+    def run():
+        while not stop.is_set():
+            backend.frames += 4  # 240 frames a second: 4x speed
+            t.sleep(1 / 60)
+
+    th.Thread(target=run, daemon=True).start()
+    began = t.monotonic()
+    Game(backend, Screen(), th.Event(), 10).wait(1)
+    stop.set()
+    assert t.monotonic() - began < 0.6
+
+
 def test_a_new_goal_starts_without_the_old_summary():
     """After "!goal walk down" the owner's 9b copied the story's plan from the previous summary."""
     e = Engine(make_cfg(ai={"enabled": True}))

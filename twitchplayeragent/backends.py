@@ -177,6 +177,7 @@ class PyBoyBackend(Backend):
         self._pyboy = None
         self._rom: bytes | None = None
         self._held: set[str] = set()  # buttons a skill holds down (walking a straight stretch)
+        self.frames = 0  # frames run: skills wait in game time with it (Game.wait)
 
     def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
         self._held = {b for b, amount in buttons.items() if amount}  # applied on the next frame
@@ -270,6 +271,7 @@ class PyBoyBackend(Backend):
                 if not pyboy.tick() or (pump and pump()):
                     break  # window closed, or Ctrl+C
                 ticks += 1
+                self.frames = ticks
                 self._publish(pyboy)
                 if job is not None:
                     frame += 1

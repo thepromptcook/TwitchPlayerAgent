@@ -14,8 +14,9 @@ BULBASAUR = (8, 3)  # its Poké Ball on Oak's table: grass beats the first two g
 OAK = (5, 2)  # at his desk (another Oak object stands in for him while he walks you in)
 
 GYMS = [  # the next leaders: their ace (types, level), where to train on the way and near their town
+    # (wild Pokémon come out every ~10 steps on Route 2 and 4, every ~32 in Viridian Forest: its rate is 8)
     dict(beaten=0x077, leader="Brock", gym="Pewter Gym", town="Pewter City", ace=(["rock", "ground"], 14),
-         on_the_way="Viridian Forest", near="Viridian Forest", way="north through Viridian Forest"),
+         on_the_way="Route 2", near="Route 2", way="north through Viridian Forest"),
     dict(beaten=0x0BF, leader="Misty", gym="Cerulean Gym", town="Cerulean City", ace=(["water", "psychic"], 21),
          on_the_way="Route 3", near="Route 4",
          way="east along Route 3 and through Mt. Moon, where you take one of the two fossils to get past"),
@@ -38,9 +39,9 @@ def strong_moves(game, ace_types: list[str]) -> list[tuple[int, int]]:
 
 
 def target_level(game, ace_types: list[str], ace_level: int) -> int:
-    """The level to beat a leader: their ace's level with a move that hits it super effectively,
-    five more without one."""
-    return ace_level if strong_moves(game, ace_types) else ace_level + 5
+    """The level to beat a leader: one under their ace's with a move that hits it super
+    effectively (Vine Whip at 13 beats Brock's Onix), five over without one."""
+    return ace_level - 1 if strong_moves(game, ace_types) else ace_level + 5
 
 
 def hurt(game) -> str:

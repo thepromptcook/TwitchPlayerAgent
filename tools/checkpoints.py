@@ -2,10 +2,13 @@
 
     !save brock                                      # during a run: keeps saves/brock.state
     python tools/checkpoints.py saves/brock.state saves/mtmoon.state --minutes 20
+    python tools/checkpoints.py saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120
 
 Each checkpoint runs headless at 4x speed from a copy (the checkpoint is never overwritten), with
-your config.toml and the AI on, until the game's milestone changes (it got there) or the time is
-up. One line per run goes to logs/checkpoints.csv: when, checkpoint, model, guidance, the milestone
+your config.toml and the AI on, until the game's milestone changes (it got there; --milestones N:
+after N of them) or the time is up. --teacher plays the game's own suggested steps with no model
+(provider "teacher"): it shows whether the skills and the story get there, and at --speed 0 (as
+fast as the emulator goes) it records a run to learn from far faster than real time. One line per run goes to logs/checkpoints.csv: when, checkpoint, model, guidance, the milestone
 it started on, the one it ended on, whether it got past, minutes. Its decisions go to [ai].record
 like any run's, and logs/last-run.log is the last checkpoint's log. Pokémon only: a console game
 can't be put back to a saved moment.
@@ -34,10 +37,13 @@ from twitchplayeragent.llm import model_name, unavailable  # noqa: E402
 RESULTS = Path("logs/checkpoints.csv")
 
 
-def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int) -> tuple[str, str, float]:
+def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, milestones: int = 1,
+           teacher: bool = False) -> tuple[str, str, float]:
     """(milestone at the start, milestone at the end, minutes taken) for one checkpoint."""
     cfg = load_config(configs)
     cfg.ai.enabled, cfg.overlay.enabled = True, False
+    if teacher:
+        cfg.ai.provider = "teacher"
     p = cfg.backend.pyboy
     p.window, p.speed, p.state_file = "null", speed, "logs/checkpoint-run.state"
     Path(p.state_file).parent.mkdir(exist_ok=True)
@@ -60,14 +66,16 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int) -> 
 
     def watch() -> None:  # the milestone, every 2 s: a new one means it got there
         game, deadline = Game(backend, engine.screen, threading.Event(), seconds=1e9), time.monotonic() + 60 * minutes
+        passed = 0
         while not stop.is_set() and time.monotonic() < deadline:
             try:
                 now = where(game)
             except NotImplementedError:  # the emulator isn't up yet
                 now = ""
-            seen["start"] = seen["start"] or now
-            seen["end"] = now or seen["end"]
-            if seen["start"] and now and now != seen["start"]:
+            if now and now != seen["end"]:
+                passed += bool(seen["end"])
+                seen["start"], seen["end"] = seen["start"] or now, now
+            if passed >= milestones:
                 break
             time.sleep(2)
         stop.set()
@@ -87,15 +95,19 @@ def main() -> None:
     p.add_argument("-c", "--config", action="append", help="default: config.toml")
     p.add_argument("--minutes", type=float, default=20, help="time limit for each checkpoint")
     p.add_argument("--speed", type=int, default=4, help="emulation speed (0: as fast as it goes)")
+    p.add_argument("--milestones", type=int, default=1, help="stop after passing this many milestones")
+    p.add_argument("--teacher", action="store_true", help="no model: play the game's own suggested steps")
     args = p.parse_args()
     configs = args.config or (["config.toml"] if Path("config.toml").is_file() else [])
     cfg = load_config(configs)
+    if args.teacher:
+        cfg.ai.provider = "teacher"
     problem = unavailable(cfg)
     if problem:
         raise SystemExit(f"The AI can't run: {problem}")
     new, listener = not RESULTS.is_file(), setup_logging(False)
     for checkpoint in args.checkpoints:
-        start, end, took = replay(configs, checkpoint, args.minutes, args.speed)
+        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher)
         got_past = bool(start and end and end != start)
         print(f"{checkpoint.name}: {'got past' if got_past else 'stuck on'} \"{start}\" in {took:.1f} min"
               + (f" (now: {end})" if got_past else ""))

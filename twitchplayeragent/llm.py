@@ -26,7 +26,7 @@ log = logging.getLogger(__name__)
 TOOL_NAME = "play"
 DONE = "done"  # the step that says the goal is reached: reaching it in the queue clears the goal
 MAX_CHAT_LINES = 300  # distinct lines per call; above this, an even sample
-DEFAULT_MODELS = {"claude": "claude-haiku-5-5", "ollama": "qwen3.5:27b"}
+DEFAULT_MODELS = {"claude": "claude-haiku-5-5", "ollama": "qwen3.5:27b", "teacher": "the game's own planner"}
 
 
 def model_name(cfg: Config) -> str:
@@ -156,6 +156,8 @@ def _http_json(url: str, payload: dict | None = None, timeout: float = 60) -> di
 def unavailable(cfg: Config, check_server: bool = True) -> str:
     """Why AI mode can't run, as a one-line fix, or "". check_server=False skips the Ollama
     requests (up to 10 s), so a mid-stream !mode ai never stalls chat."""
+    if cfg.ai.provider == "teacher":
+        return ""
     if cfg.ai.provider == "ollama":
         if not check_server:
             return ""
@@ -243,7 +245,9 @@ class Planner:
         log.debug("AI reads:\n%s", content)
         started = time.monotonic()
         try:
-            if self.cfg.ai.provider == "ollama":
+            if self.cfg.ai.provider == "teacher":  # no model: the game's own next step, else the first option
+                answer = {"summary": goal[:200], "steps": list(suggested) or allowed[:1]}
+            elif self.cfg.ai.provider == "ollama":
                 answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
             else:
                 answer = await self._call_claude(content, image, answer_schema(allowed))

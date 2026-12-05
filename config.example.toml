@@ -37,6 +37,7 @@ start_mode = "anarchy"
 enabled = false
 # "claude": Anthropic API. Needs pip install -e ".[claude]" and ANTHROPIC_API_KEY.
 # "ollama": a free local model. Needs Ollama running and: ollama pull qwen3.5:27b
+# "teacher": no model; plays the game's own suggested steps (Pokémon), to check them or record fast runs
 provider = "claude"
 model = ""              # empty = claude-haiku-5-5 (claude) or qwen3.5:27b (ollama)
 effort = "low"          # claude: how hard it thinks; ollama: "medium" or "high" lets it think first (about a minute a decision for qwen3.5:9b on an 8 GB laptop GPU)
