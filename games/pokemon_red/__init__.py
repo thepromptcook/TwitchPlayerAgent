@@ -19,7 +19,7 @@ from .data import MAPS
 from .menus import advance_text as read_text
 from .menus import choose, question
 from .ram import (BATTLE_MON, DIRECTIONS, ENEMY_MON, FAST, MAP, OPTIONS, bag, badges, cursor, facing,
-                  fighter, in_battle, money, party, position, scene, screen_text, text_up, tiles)
+                  fighter, find, in_battle, money, party, position, scene, screen_text, text_up, tiles)
 from .world import map_name, map_number, places
 
 SIDES = {"up": "north", "down": "south", "left": "west", "right": "east"}
@@ -136,8 +136,12 @@ def heal(game):
         return walked
     game.press("a")
     game.wait(0.5)
-    read_text(game, answer="yes")
-    return "healed: " + party(game)[0].told()
+    said = read_text(game, answer="yes")  # Mom just heals; the nurse asks with a HEAL / CANCEL menu
+    if find(tiles(game), "HEAL"):
+        choose(game, "HEAL")
+        said = read_text(game)
+    lead = party(game)[0]
+    return ("healed: " if lead.hp == lead.max_hp else f"didn't heal ({said}): ") + lead.told()
 
 
 @skill("fight wild Pokémon in the tall grass here (anywhere in a cave) until your first Pokémon grows a "
