@@ -94,8 +94,9 @@ own options to fast text and no battle animations. Give it something else with
 - **`"claude"`**: `pip install -e ".[claude]"` and set `ANTHROPIC_API_KEY`; billed separately from
   a claude.ai subscription.
 
-Toward one AI playing it alone: every decision is recorded in `logs/decisions.jsonl` (to fine-tune
-a local model on good runs), and `[ai] guidance` sets how much the game's own planner helps:
+Toward one AI playing it alone: every decision is recorded in `logs/decisions.jsonl`, with the
+screen at that moment in `logs/frames/`, and `python tools/dataset.py` turns them into a
+fine-tuning set (`logs/dataset.jsonl`) for a local vision model; and `[ai] guidance` sets how much the game's own planner helps:
 `"steps"` (the next step, offered first), `"goals"` (only the next milestone, like "beat Brock"),
 `"none"`. To compare models or settings without watching, keep checkpoints with `!save brock` and
 replay them headless and 4x faster: `python tools/checkpoints.py saves/brock.state --minutes 20`

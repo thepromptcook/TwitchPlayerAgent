@@ -192,14 +192,21 @@ class Planner:
         self.buffer: list[ChatMessage] = []
         self.recorded = False  # the system prompt goes first in [ai].record, once a run
 
-    def record(self, entry: dict) -> None:
+    def record(self, entry: dict, frame: Frame | None = None) -> None:
         """One decision as a JSON line in [ai].record: what a model read and answered, to learn from
-        (fine-tuning a local model on good runs). The run's system prompt comes first."""
+        (fine-tuning a local model on good runs), and the screen then as a PNG in frames/ beside it
+        (native size up to 640 px wide), so a vision model can learn to decide from the picture.
+        The run's system prompt comes first."""
         if not self.cfg.ai.record:
             return
         try:
             path = Path(self.cfg.ai.record)
             path.parent.mkdir(parents=True, exist_ok=True)
+            if frame is not None:
+                picture = path.parent / "frames" / f"{time.time_ns() // 1_000_000}.png"
+                picture.parent.mkdir(exist_ok=True)
+                picture.write_bytes(frame.png(min(frame.width, 640)))
+                entry["image"] = picture.relative_to(path.parent).as_posix()
             with open(path, "a", encoding="utf-8") as fh:
                 if not self.recorded:
                     fh.write(json.dumps({"system": self.system, "model": model_name(self.cfg)}) + "\n")
@@ -213,8 +220,8 @@ class Planner:
         del self.buffer[:-20000]  # bounded if the loop stalls
 
     async def decide(self, goal: str = "", frame: Frame | None = None, notes: str = "", progress: str = "",
-                     options: list[str] = (), can_finish: bool = True,
-                     idle: bool = False) -> tuple[str, list[str]] | None:
+                     options: list[str] = (), can_finish: bool = True, idle: bool = False,
+                     suggested: list[str] = ()) -> tuple[str, list[str]] | None:
         """(summary, steps) from the chat since the last call, the goal and what's been done for it,
         the picture (with [ai].screenshots) and the game's status; None when there was no chat and
         no goal, or the call failed (the game is then left as it is). `options`: the steps that make
@@ -252,7 +259,8 @@ class Planner:
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
         self.previous = summary or self.previous
-        self.record({"read": content, "options": allowed, "answer": {"summary": summary, "steps": steps}})
+        self.record({"read": content, "options": allowed, "suggested": list(suggested),
+                     "answer": {"summary": summary, "steps": steps}}, frame)
         log.info("AI (%.1f s): %s -> %s", time.monotonic() - started, summary, counted(steps) or "carry on")
         return summary, steps
 

@@ -88,11 +88,22 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     cfg.ai.record = str(tmp_path / "decisions.jsonl")
     p = Planner(cfg, FakeClient(*[{"summary": "to the gym", "steps": ["up"]}] * 2))
     p.add(msg("a", "gym"))
-    asyncio.run(p.decide("beat Brock"))
+    screen = Frame(160, 144, bytes(160 * 144 * 4))
+    asyncio.run(p.decide("beat Brock", screen, suggested=["down"]))
     asyncio.run(p.decide("beat Brock"))
     lines = [json.loads(line) for line in open(cfg.ai.record, encoding="utf-8")]
     assert "system" in lines[0] and len(lines) == 3  # the system prompt once, then each decision
     assert "<goal>beat Brock</goal>" in lines[1]["read"] and lines[1]["answer"]["steps"] == ["up"]
+    assert (tmp_path / lines[1]["image"]).read_bytes().startswith(b"\x89PNG") and "image" not in lines[2]
+
+    import importlib.util  # tools/dataset.py turns them into chat examples, the suggestion as the answer
+    spec = importlib.util.spec_from_file_location("dataset", "tools/dataset.py")
+    dataset = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dataset)
+    first, second = dataset.examples(tmp_path / "decisions.jsonl")
+    assert first["messages"][1]["content"][0]["type"] == "image"
+    assert json.loads(first["messages"][2]["content"])["steps"] == ["down"]
+    assert json.loads(second["messages"][2]["content"])["steps"] == ["up"]
 
 
 def test_a_new_goal_starts_without_the_old_summary():

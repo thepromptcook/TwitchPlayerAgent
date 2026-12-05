@@ -14,7 +14,7 @@ from twitchplayeragent.llm import TOOL_NAME, Planner
 def no_decision_log(monkeypatch):
     """Tests don't add to logs/decisions.jsonl; one that sets an absolute [ai].record still records."""
     real = Planner.record
-    monkeypatch.setattr(Planner, "record", lambda self, entry: real(self, entry)
+    monkeypatch.setattr(Planner, "record", lambda self, entry, frame=None: real(self, entry, frame)
                         if Path(self.cfg.ai.record).is_absolute() else None)
 
 

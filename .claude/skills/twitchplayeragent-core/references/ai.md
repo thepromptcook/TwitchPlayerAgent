@@ -19,8 +19,12 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `milestone`, no suggestions; "none" a fixed "play the game to its end" (`Engine._own_goal`). The
   way toward one model playing alone: record good "steps" runs, fine-tune, lower the guidance.
 - `[ai] record` (default `logs/decisions.jsonl`): `Planner.record` writes the run's system prompt
-  once, then each decision's input, options and answer as JSON lines, to fine-tune a local model
-  on. Tests record nothing (an autouse fixture in conftest) unless the path is absolute.
+  once, then each decision's input, options, the game's `suggested` steps and the answer as JSON
+  lines, and the screen as a PNG in `frames/` beside it (native up to 640 px; the engine grabs the
+  frame whenever recording, screenshots or not). `tools/dataset.py` turns that into chat examples
+  (`logs/dataset.jsonl`, image paths, the suggestion as the answer where there was one: the
+  planner is the teacher). Tests record nothing (an autouse fixture in conftest) unless the path
+  is absolute.
 - `tools/checkpoints.py saves/x.state ...`: replays `!save` checkpoints headless at
   `[backend.pyboy] speed` 4 from a copy, until `milestone` changes or `--minutes` run out; one row
   each in `logs/checkpoints.csv`. PyBoy only.
