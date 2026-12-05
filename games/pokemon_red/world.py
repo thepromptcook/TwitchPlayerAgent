@@ -428,9 +428,12 @@ def travel(game, goal: int) -> str:
         hop, to = hops[0]
         if hop[0] == "edge":
             why = walk_to(game, Grid(game).beyond(hop[1]))
-        else:
-            doors = {hop[1:]}
-            why = walk_to(game, doors, {(x, y) for x, y, _ in warps(game)} - doors)
+        else:  # a door: or its twin beside it, when only the twin can be walked onto (a gate's top exit)
+            here_warps, grid = warps(game), Grid(game)
+            leads = next((m for x, y, m in here_warps if (x, y) == hop[1:]), None)
+            doors = {(x, y) for x, y, m in here_warps if m == leads and abs(x - hop[1]) + abs(y - hop[2]) <= 1}
+            doors = {d for d in doors if grid.open(d)} or {hop[1:]}
+            why = walk_to(game, doors, {(x, y) for x, y, _ in here_warps} - doors)
             if not why and game.memory(MAP) == here:
                 through(game, position(game))
         if why:
