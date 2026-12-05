@@ -23,6 +23,9 @@ from .ram import (BATTLE_MON, DIRECTIONS, ENEMY_MON, FAST, MAP, OPTIONS, bag, ba
 from .world import map_name, map_number, places
 
 SIDES = {"up": "north", "down": "south", "left": "west", "right": "east"}
+LANDMARKS = [name for number, name in enumerate(MAPS) if name and (  # travel_to any of them from anywhere
+    number < 0x25 or any(kind in name for kind in ("Gym", "Pokémon Center", "Mart"))
+    or name in ("Oak's Lab", "Red's House 1F", "Viridian Forest", "Mt. Moon 1F"))]
 HEALERS = {"Red's House 1F": "Mom"}  # and every Pokémon Center's nurse
 
 
@@ -261,6 +264,7 @@ def options(game) -> list[str]:
     if team:
         found += ["heal"] + (["train"] if world.wild_cells(game) else [])
     found += [f"walk {d}" for d in DIRECTIONS] + [f"walk {d} all the way" for d in DIRECTIONS]
+    found += [f"travel_to {name}" for name in LANDMARKS if map_number(name) != here]  # with no suggestions
     return list(dict.fromkeys(found))
 
 

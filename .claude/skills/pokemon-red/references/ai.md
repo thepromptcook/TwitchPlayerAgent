@@ -21,9 +21,12 @@
   without a model call (`AUTO:`): text or a scene → `advance_text`; a trainer battle → `fight`; a
   menu → `b` (close it); the game's options not fast yet → `fast_options` (pokes `wOptions` `D355`
   = `$C1`: fast text, no battle animations, battle style set). A wild battle offers `fight` and
-  `run_away`, a question `answer yes`/`answer no`. Free to walk: the story's steps, `travel_to`
-  each way out, `talk_to` everyone and every sign here, `heal`, `train` (where wild Pokémon are
-  in reach), `walk`.
+  `run_away`, a question `answer yes`/`answer no`. Free to walk: the story's steps (with guidance
+  "steps"), `travel_to` each way out, `talk_to` everyone and every sign here, `heal`, `train`
+  (where wild Pokémon are in reach), `walk`, then `travel_to` every `LANDMARKS` place (towns,
+  routes, gyms, Pokémon Centers, marts, Oak's Lab, Viridian Forest, Mt. Moon), so with guidance
+  "goals" the model can head anywhere itself. `suggested` is recorded at every guidance: the label
+  a model learns from even when it isn't shown (DAgger: the model plays, the teacher labels).
 - `state(game)`: place and position, the battle or the screen's text, the ways out, the nearest
   people and signs with plain directions, team, bag, money, badges. No screenshots.
 

@@ -309,7 +309,7 @@ class Engine:
         asked = self.goal
         decision = await self.planner.decide(goal, view.frame, " ".join(filter(None, notes)), self._progress(),
                                              view.options, can_finish=bool(self.goal), idle=idle,
-                                             suggested=view.suggest if self.cfg.ai.guidance == "steps" else ())
+                                             suggested=view.suggest)  # recorded at any guidance: the label to learn
         if decision is None or not self.ai_on or self.goal != asked:  # !mode or !goal landed mid-call
             return
         if decision[1] and view.state:  # the same choice from the same spot: the game won't have it

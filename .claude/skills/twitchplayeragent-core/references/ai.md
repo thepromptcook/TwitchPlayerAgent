@@ -27,7 +27,8 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   is absolute.
 - `tools/checkpoints.py saves/x.state ...`: replays `!save` checkpoints headless at
   `[backend.pyboy] speed` 4 from a copy, until `milestone` changes (`--milestones N` of them) or
-  `--minutes` run out; one row each in `logs/checkpoints.csv`. PyBoy only. `--teacher` sets
+  `--minutes` run out; one row each in `logs/checkpoints.csv`; `--save-milestones` keeps a
+  checkpoint at each milestone reached (`Backend.save_state` into `logs/`). PyBoy only. `--teacher` sets
   `[ai] provider = "teacher"`: no model, `Planner.decide` answers the game's `suggested` steps (else
   the first option), recorded like any decision: checks the skills and story fast, and with
   `--speed 0` records runs to fine-tune on far faster than real time.

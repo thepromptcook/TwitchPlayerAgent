@@ -321,7 +321,8 @@ def test_guidance_sets_how_much_the_story_helps():
         call = client.calls[0]
         sent[guidance] = (call["messages"][0]["content"], call["tools"][0]["input_schema"]["properties"]["steps"]["items"]["enum"])
     assert "<goal>Walk north out of Pallet Town" in sent["steps"][0] and sent["steps"][1][0] == "travel_to Route 1"
-    assert "<goal>Meet Professor Oak" in sent["goals"][0] and "travel_to Route 1" not in sent["goals"][1]
+    assert "<goal>Meet Professor Oak" in sent["goals"][0] and sent["goals"][1][0] != "travel_to Route 1"
+    assert "travel_to Pewter Gym" in sent["goals"][1]  # anywhere can be gone to without a suggestion
     assert "<goal>Play the game to its end" in sent["none"][0]
 
 
