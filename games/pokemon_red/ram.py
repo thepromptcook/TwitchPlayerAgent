@@ -9,8 +9,6 @@ from .data import CHARS, MAPS, MOVES, PEOPLE, SPECIES, TYPES, item_name
 
 MAP, Y, X, LAST_MAP = 0xD35E, 0xD361, 0xD362, 0xD365
 TILESET, MAP_HEIGHT, MAP_WIDTH = 0xD367, 0xD368, 0xD369  # height and width in blocks of 2x2 steps
-CONNECTIONS = 0xD370  # which edges lead on: bit 3 north, 2 south, 1 west, 0 east
-CONNECTED_MAP = {"up": (0xD371, 8), "down": (0xD37C, 4), "left": (0xD387, 2), "right": (0xD392, 1)}
 WARP_COUNT, WARPS = 0xD3AE, 0xD3AF  # 4 bytes each: y, x, warp, map ($FF = back outside)
 SIGN_COUNT, SIGNS = 0xD4B0, 0xD4B1  # y, x pairs
 SPRITE_COUNT, SPRITES, SPRITE_DATA = 0xD4E1, 0xC100, 0xC200  # 16 bytes a sprite; sprite 0 is the player
@@ -18,7 +16,7 @@ MISSABLE_LIST, MISSABLE_FLAGS = 0xD5CE, 0xD5A6  # (sprite, flag) pairs to $FF; a
 SCREEN, OVERWORLD_MAP = 0xC3A0, 0xC6E8  # the screen's 20x18 tiles; the map's blocks with a 3-block border
 TILESET_BANK, TILESET_BLOCKS, TILESET_WALKABLE = 0xD52B, 0xD52C, 0xD530
 TALK_OVER, GRASS_TILE = 0xD532, 0xD535  # tiles you talk across (counters), the grass tile
-FONT_LOADED, JOY_IGNORE = 0xCFC4, 0xCD6B  # bit 0: a text box or menu is up; buttons a scene ignores
+JOY_IGNORE = 0xCD6B  # buttons a scene ignores
 SCRIPTED = 0xD730  # wd730 bits 0, 5, 7: a script moves someone, ignores the buttons, presses them for you
 IN_BATTLE = 0xD057  # 0 none, 1 wild, 2 trainer
 OPTIONS, FAST = 0xD355, 0xC1  # wOptions: bit 7 no battle animations, bit 6 battle style "set", 1 = fast text
@@ -69,12 +67,6 @@ def warps(game) -> list[tuple[int, int, int]]:
 
 def signs(game) -> list[tuple[int, int]]:
     return [(game.memory(SIGNS + 2 * i + 1), game.memory(SIGNS + 2 * i)) for i in range(min(game.memory(SIGN_COUNT), 16))]
-
-
-def connections(game) -> dict[str, int]:
-    """Which edges lead to which map: {"up": map, ...}."""
-    bits = game.memory(CONNECTIONS)
-    return {d: game.memory(at) for d, (at, bit) in CONNECTED_MAP.items() if bits & bit}
 
 
 def people(game) -> list[tuple[str, int, int]]:
