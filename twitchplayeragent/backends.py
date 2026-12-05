@@ -176,6 +176,10 @@ class PyBoyBackend(Backend):
         self._running = threading.Event()
         self._pyboy = None
         self._rom: bytes | None = None
+        self._held: set[str] = set()  # buttons a skill holds down (walking a straight stretch)
+
+    def hold(self, buttons: dict[str, float], sticks: dict[str, tuple[float, float]]) -> None:
+        self._held = {b for b, amount in buttons.items() if amount}  # applied on the next frame
 
     def memory(self, address: int) -> int:
         if self._pyboy is None:
@@ -249,7 +253,7 @@ class PyBoyBackend(Backend):
         hang_report = open(saves / "hang-report.txt", "w")  # every thread's stack after a 10 s stall
         autosave = self.cfg.autosave_minutes * 60
         next_save = time.monotonic() + autosave
-        job, frame, ticks = None, 0, 0  # frame: frames since the job's button went down
+        job, frame, ticks, down = None, 0, 0, set()  # frame: frames since the job's button went down
         self._running.set()
         log.info("Game is running. Close the game window or press Ctrl+C to save and quit.")
         try:
@@ -257,6 +261,12 @@ class PyBoyBackend(Backend):
                 if job is None and not self._jobs.empty():
                     job, frame = self._jobs.get_nowait(), 0
                     pyboy.button_press(job[0])
+                held = self._held
+                for button in held - down:
+                    pyboy.button_press(button)
+                for button in down - held:
+                    pyboy.button_release(button)
+                down = set(held)
                 if not pyboy.tick() or (pump and pump()):
                     break  # window closed, or Ctrl+C
                 ticks += 1

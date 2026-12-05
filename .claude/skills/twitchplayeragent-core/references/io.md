@@ -14,7 +14,8 @@ Don't undo the fixes.
 
 ## Backends (`backends.py`)
 `press(command)` blocks until pressed and released, one at a time, on a worker thread. For AI
-mode's skills, `hold(buttons, sticks)` holds exactly those inputs (gamepad, log) and
+mode's skills, `hold(buttons, sticks)` holds exactly those inputs (gamepad, log, PyBoy: its
+buttons, pressed and released between frames) and
 `memory(address)` reads a byte and `poke(address, value)` sets one (PyBoy); others raise
 NotImplementedError. Don't name an attribute
 `hold`: PyBoy's frame count was, so letting go after a skill called an int and stopped the engine. `__main__` sends

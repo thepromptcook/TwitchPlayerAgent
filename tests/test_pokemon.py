@@ -38,6 +38,7 @@ def test_travel_walks_to_another_town_through_doors_edges_and_the_gate():
     assert kanto.map == 1
     went = [p for p in kanto.pressed if p in ("up", "down", "left", "right")]
     assert len(went) < 80  # no wandering: a planned path, not bumping around
+    assert ({"up": 1}, {}) in kanto.held and kanto.held[-1] == ({}, {})  # straight stretches held, then let go
 
 
 def test_talk_to_walks_next_to_someone_faces_them_and_talks():

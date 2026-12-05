@@ -58,7 +58,10 @@ After Misty: guidance only (`LATER`), no Cut or Surf skills yet.
   tile of its 2x2 is walkable; ledges are one way. `Grid` reads the current map from memory,
   `MapWalls` any map from the cartridge. `route` goes over (map, arrival) nodes, taking only exits
   reachable from the arrival; an edge lands where `CheckMapConnections` puts you (`arrive`).
-  Walking re-plans every step around people; `wild_cells` is the grass (or cave floor) in reach.
+  Walking re-plans around people after each straight stretch, which `run` walks holding the
+  direction (PyBoy `hold`, applied between frames) and lets go a tile short, since the step under
+  way finishes by itself (one more tap if the game moved the player at the start of a step);
+  ledges and turns are tapped. `wild_cells` is the grass (or cave floor) in reach.
 - `menus.py`: options found by their words on screen, the cursor `▶` moved next to them;
   `advance_text` presses A through text and waits out scenes, answers nickname questions no.
 - `battle.py`: the move list is recognized by `TYPE/`; strongest move = power × type chart × same

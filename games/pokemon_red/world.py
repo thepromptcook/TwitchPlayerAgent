@@ -369,6 +369,35 @@ def step(game, direction: str) -> bool:
     return False
 
 
+def run(game, direction: str, tiles: int) -> int:
+    """Walks a straight stretch holding the direction, as a player does (tapping stops on every
+    tile): released once the player is a tile short, since a step under way finishes by itself.
+    Ends early at a battle, text or a bump. How many tiles it moved."""
+    if tiles < 2:
+        return int(step(game, direction))
+    if facing(game) != direction:  # a tap first only turns
+        game.press(direction)
+        game.wait(0.1)
+    here, start = game.memory(MAP), position(game)
+    moved = lambda: abs(position(game)[0] - start[0]) + abs(position(game)[1] - start[1])
+    try:
+        game.hold({direction: 1})
+    except NotImplementedError:
+        return int(step(game, direction))
+    still, last = 0, start
+    try:
+        while moved() < tiles - 1 and game.memory(MAP) == here and still < 15 and not interrupted(game):
+            game.wait(0.02)
+            still = 0 if position(game) != last else still + 1
+            last = position(game)
+    finally:
+        game.hold({})
+    game.wait(0.2)  # the step under way ends
+    if moved() < tiles and game.memory(MAP) == here and not interrupted(game) and moved() == tiles - 1:
+        step(game, direction)  # the game moved the player at the start of a step: one more tap
+    return moved()
+
+
 def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str:
     """Walks until on one of the goals or in another map: "" then, else why it stopped."""
     goals = set(goals)
@@ -386,7 +415,13 @@ def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str
         directions = grid.path(here, goals, set(avoid) | crowd, blocked)
         if not directions:
             return "no way there from here"
-        if not step(game, directions[0]):
+        straight, cell = 0, here  # the same way, no ledge to jump, then hold it down
+        for d in directions:
+            nxt, jump = next((n, j) for way, n, j in grid.moves(cell) if way == d)
+            if d != directions[0] or jump:
+                break
+            straight, cell = straight + 1, nxt
+        if not run(game, directions[0], max(straight, 1)):
             blocked.add((here, directions[0]))
     return "took too long"
 

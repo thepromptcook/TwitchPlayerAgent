@@ -116,6 +116,8 @@ class Kanto(LogBackend):
         return (FLOOR, WALL, GRASS)[self.block(number, x // 2, y // 2)]
 
     def memory(self, address: int) -> int:
+        if address == 0xD35E and getattr(self, "holding", None):
+            self.walk(self.holding)
         tileset, rows, edges, warps, people = MAPS[self.map]
         w, h = len(rows[0]), len(rows)
         fixed = {0xD35E: self.map, 0xD362: self.x, 0xD361: self.y, 0xD365: self.last, 0xD367: tileset,
@@ -155,7 +157,16 @@ class Kanto(LogBackend):
             if self.back:
                 (self.x, self.y), self.back = self.back, None
             return
-        if command not in STEPS or self.ram.get(0xD057) or self.ram.get(TEXT_TILE):
+        if command in STEPS:
+            self.walk(command)
+
+    def hold(self, buttons, sticks) -> None:
+        """A held direction walks a tile each time the game's map is read (the skills' polling)."""
+        super().hold(buttons, sticks)
+        self.holding = next((b for b, amount in buttons.items() if amount), None)
+
+    def walk(self, command: str) -> None:
+        if self.ram.get(0xD057) or self.ram.get(TEXT_TILE):
             return
         before = (self.map, self.x, self.y)
         self.move(command)
