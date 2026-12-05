@@ -4,7 +4,7 @@
     python tools/checkpoints.py saves/brock.state saves/mtmoon.state --minutes 20
     python tools/checkpoints.py saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120
 
-Each checkpoint runs headless at 4x speed from a copy (the checkpoint is never overwritten), with
+Each checkpoint runs without a window (--show opens it) at 4x speed from a copy (the checkpoint is never overwritten), with
 your config.toml and the AI on, until the game's milestone changes (it got there; --milestones N:
 after N of them) or the time is up. --teacher plays the game's own suggested steps with no model
 (provider "teacher"): it shows whether the skills and the story get there, and at --speed 0 (as
@@ -38,14 +38,14 @@ RESULTS = Path("logs/checkpoints.csv")
 
 
 def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, milestones: int = 1,
-           teacher: bool = False) -> tuple[str, str, float]:
+           teacher: bool = False, show: bool = False) -> tuple[str, str, float]:
     """(milestone at the start, milestone at the end, minutes taken) for one checkpoint."""
     cfg = load_config(configs)
     cfg.ai.enabled, cfg.overlay.enabled = True, False
     if teacher:
         cfg.ai.provider = "teacher"
     p = cfg.backend.pyboy
-    p.window, p.speed, p.state_file = "null", speed, "logs/checkpoint-run.state"
+    p.window, p.speed, p.state_file = ("SDL2" if show else "null"), speed, "logs/checkpoint-run.state"
     Path(p.state_file).parent.mkdir(exist_ok=True)
     shutil.copy(checkpoint, p.state_file)  # autosave and quitting write to the copy
     backend, engine, stop = make_backend(cfg), Engine(cfg), threading.Event()
@@ -97,6 +97,7 @@ def main() -> None:
     p.add_argument("--speed", type=int, default=4, help="emulation speed (0: as fast as it goes)")
     p.add_argument("--milestones", type=int, default=1, help="stop after passing this many milestones")
     p.add_argument("--teacher", action="store_true", help="no model: play the game's own suggested steps")
+    p.add_argument("--show", action="store_true", help="open the game window (slower at --speed 0)")
     args = p.parse_args()
     configs = args.config or (["config.toml"] if Path("config.toml").is_file() else [])
     cfg = load_config(configs)
@@ -107,7 +108,7 @@ def main() -> None:
         raise SystemExit(f"The AI can't run: {problem}")
     new, listener = not RESULTS.is_file(), setup_logging(False)
     for checkpoint in args.checkpoints:
-        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher)
+        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher, args.show)
         got_past = bool(start and end and end != start)
         print(f"{checkpoint.name}: {'got past' if got_past else 'stuck on'} \"{start}\" in {took:.1f} min"
               + (f" (now: {end})" if got_past else ""))
