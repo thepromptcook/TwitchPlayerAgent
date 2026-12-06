@@ -85,7 +85,8 @@ def keep_going(game, attempt, weak_stops: bool = True) -> str:
         if not fought and "battle" not in happened and again in seen:
             return f"the game stops you here every time: {happened[-200:]}"
         seen.add(again)
-    return "took too long"
+    x, y = position(game)  # where it got to: a long trip that's still moving isn't stuck
+    return f"took too long: got as far as {map_name(game.memory(MAP))} at x {x}, y {y} ({battles} battles on the way)"
 
 
 @skill("walk to another place (a town, route, building or floor) along the ways the maps connect, playing "
@@ -94,6 +95,7 @@ def travel_to(game, place):
     number = map_number(place)
     if number is None:
         return f"there's no place called {place}"
+    world.CLOSED.clear()
     return keep_going(game, lambda: world.travel(game, number))
 
 
@@ -133,6 +135,7 @@ def heal(game):
     went, goal = "no Pokémon Center I can get to", here
     for goal in ([here] if healer(map_name(here)) else world.nearest(game, healer)[:3]):
         if game.memory(MAP) != goal:  # the closest may be cut off by people (Mt. Moon's fossils): the next
+            world.CLOSED.clear()
             went = keep_going(game, lambda: world.travel(game, goal), weak_stops=False)  # weak: that's why
         if game.memory(MAP) == goal:
             break

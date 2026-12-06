@@ -45,6 +45,14 @@ when the lead is under half HP or out of PP for hitting moves → Oak's Parcel a
   rate 25 (a battle every ~10 steps), Routes 3 and 4 rate 20, Mt. Moon 10, Viridian Forest 8;
 - in the town: heal to full HP, and PP when the super effective moves have under 5, then the gym,
   then `talk_to` the leader;
+- A walk people block says who: `walk_to` → "no way there from here: a fossil at x 13, y 6 and …
+  in the way"; `travel` then tries another exit, and back on that map ends with "stopped in Mt.
+  Moon B2F: a fossil at x 13, y 6 … in the only way on (talk to them, or do what they're waiting
+  for)". The blocked exits (`world.CLOSED`) last one `travel_to` or `heal`, across the restarts
+  after each battle (they were lost at every battle, and the trained 2B's trip timed out in B2F
+  without ever being told the fossils were the problem). A trip cut short says how far it got
+  ("took too long: got as far as Mt. Moon B2F at x …"), so progress through a cave isn't read as
+  being stuck 3 times over.
 - Mt. Moon B2F: the two fossils stand in the only way through (checked on the cartridge); taking
   one (`talk_to a fossil`, `answer yes`) makes the nerd take the other and opens it. The nerd
   battles you at x 13, y 8 first.

@@ -78,6 +78,16 @@ def test_a_walk_the_game_keeps_stopping_ends_instead_of_looping():
     assert went.startswith("the game stops you here every time") and kanto.map == 40
 
 
+def test_a_blocked_walk_names_who_stands_in_the_way(monkeypatch):
+    """Mt. Moon's fossils block the only way on: "no way" alone gave the AI nothing to act on."""
+    from pokemon_world import MAPS
+    tileset, rows, edges, warps, _ = MAPS[47]
+    monkeypatch.setitem(MAPS, 47, (tileset, rows, edges, warps, [(0x3D, 2, 2), (0x3D, 3, 3)]))
+    kanto = Kanto(47, 2, 3)
+    why = world.walk_to(game_in(kanto), {(3, 2)})
+    assert why.startswith("no way there from here: ") and why.endswith(" in the way") and "x 2, y 2" in why
+
+
 def test_ledges_are_one_way_down():
     walls = world.Walls()
     walls.tileset, walls.width, walls.height, walls.open_tiles = 0, 3, 5, {0x2C}

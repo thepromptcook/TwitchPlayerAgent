@@ -418,7 +418,7 @@ def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str
         crowd = {(x, y) for _, x, y in people(game)} - goals
         directions = grid.path(here, goals, set(avoid) | crowd, blocked)
         if not directions:
-            return "no way there from here"
+            return "no way there from here" + in_the_way(game, grid, here, grid.path(here, goals, set(avoid), blocked))
         straight, cell = 0, here  # the same way, no ledge to jump, then hold it down
         for d in directions:
             nxt, jump = next((n, j) for way, n, j in grid.moves(cell) if way == d)
@@ -428,6 +428,17 @@ def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str
         if not run(game, directions[0], max(straight, 1)):
             blocked.add((here, directions[0]))
     return "took too long"
+
+
+def in_the_way(game, grid, start: tuple[int, int], directions) -> str:
+    """Who stands on the way the walls would allow (": a fossil at x 13, y 6 in the way"), so the AI
+    reads what to deal with instead of a bare "no way"."""
+    cells, cell = set(), start
+    for d in directions or []:
+        cell = next(n for way, n, _ in grid.moves(cell) if way == d)
+        cells.add(cell)
+    names = [f"{name} at x {x}, y {y}" for name, x, y in people(game) if (x, y) in cells]
+    return f": {' and '.join(names)} in the way" if names else ""
 
 
 def through(game, cell: tuple[int, int]) -> bool:
@@ -453,11 +464,15 @@ def through(game, cell: tuple[int, int]) -> bool:
     return game.memory(MAP) != here
 
 
+CLOSED: dict = {}  # (map, exit) -> who stands in the way (Mt. Moon's fossils), for one travel_to: its
+# walk restarts after each battle on the way, and must remember
+
+
 def travel(game, goal: int) -> str:
     """Walks map by map to another map, along ways the cartridge's maps say can be walked."""
     if not headers(game.rom):
         return "can't read the maps from this cartridge"
-    said, closed, said_before = None, set(), None  # exits people stand in the way of (Mt. Moon's fossils)
+    said, said_before = None, None
     for _ in range(40):
         here = game.memory(MAP)
         if here != goal and here != said:
@@ -465,10 +480,12 @@ def travel(game, goal: int) -> str:
             said = here
         if here == goal:
             return f"arrived in {map_name(goal)} at x {position(game)[0]}, y {position(game)[1]}"
-        if here != said_before and any(m == here for m, _ in closed):  # back where people blocked the way:
-            return f"stopped in {map_name(here)}: people stand in the only way on"  # the detour leads nowhere
+        who = [why for (m, _), why in CLOSED.items() if m == here]
+        if here != said_before and who:  # back where people blocked the way: the detour leads nowhere
+            return f"stopped in {map_name(here)}: {who[0] or 'people'} in the only way on (talk to them, or " \
+                   "do what they're waiting for)"
         said_before = here
-        hops = route(game.rom, here, [w for w in ways_out(game) if (here, w[0]) not in closed], goal)
+        hops = route(game.rom, here, [w for w in ways_out(game) if (here, w[0]) not in CLOSED], goal)
         if not hops:
             return f"no way from here in {map_name(here)} to {map_name(goal)} that I know of"
         hop, to = hops[0]
@@ -482,8 +499,9 @@ def travel(game, goal: int) -> str:
             why = walk_to(game, doors, {(x, y) for x, y, _ in here_warps} - doors)
             if not why and game.memory(MAP) == here:
                 through(game, position(game))
-        if why == "no way there from here" and game.memory(MAP) == here and (here, hop) not in closed:
-            closed.add((here, hop))  # the walls allow it, people don't: the next best way
+        if why.startswith("no way there from here") and game.memory(MAP) == here and (here, hop) not in CLOSED:
+            CLOSED[(here, hop)] = why.removeprefix("no way there from here: ").removeprefix(
+                "no way there from here").removesuffix(" in the way")  # the walls allow it, people don't: next best way
             continue
         if why:
             return f"stopped in {map_name(game.memory(MAP))} on the way to {map_name(goal)}: {why}"
