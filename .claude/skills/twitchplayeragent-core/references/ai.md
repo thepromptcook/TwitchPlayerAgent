@@ -22,8 +22,11 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   once, then each decision's input, options, the game's `suggested` steps and the answer as JSON
   lines, and the screen as a PNG in `frames/` beside it (native up to 640 px; the engine grabs the
   frame whenever recording, screenshots or not). `tools/dataset.py` turns that into chat examples
-  (`logs/dataset.jsonl`, image paths, the suggestion as the answer where there was one: the
-  planner is the teacher). Tests record nothing (an autouse fixture in conftest) unless the path
+  (`logs/dataset.jsonl`, image paths, the suggestion as the answer: the planner is the teacher;
+  decisions without a suggestion are left out, since the teacher's fallback "first option" is no
+  label, and a run gives at most 3 examples of one step in one place, `where()` = the status up to
+  " at ". The first round's data was 66% `heal` from old heal loops and the 2B learned to heal
+  forever). Tests record nothing (an autouse fixture in conftest) unless the path
   is absolute.
 - `tools/checkpoints.py saves/x.state ...`: replays `!save` checkpoints headless at
   `[backend.pyboy] speed` 4 from a copy, until `milestone` changes (`--milestones N` of them) or
@@ -31,13 +34,16 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   checkpoint at each milestone reached (`Backend.save_state` into `logs/`). PyBoy only. `--teacher` sets
   `[ai] provider = "teacher"`: no model, `Planner.decide` answers the game's `suggested` steps (else
   the first option), recorded like any decision: checks the skills and story fast, and with
-  `--speed 0` records runs to fine-tune on far faster than real time.
+  `--speed 0` records runs to fine-tune on far faster than real time. `--explore 0.2` (`[ai]
+  explore`) has the teacher take a random allowed step a fifth of the time, so runs differ and
+  record how the teacher gets back on track (states a model's mistakes lead to).
 - Training a local model on it (the way toward one model playing alone): teacher runs at
   `--guidance goals` record inputs as the model will see them with the teacher's step as the label;
   `tools/dataset.py` makes chat examples; `tools/finetune.py` (Unsloth, run on the owner's PC, not
   testable here) trains a 16-bit LoRA of Qwen3.5-2B (fits 8 GB; 4B needs ~10 GB; Unsloth advises
   against 4-bit for Qwen3.5) on the answers only, text only this round, and exports a q4_k_m GGUF.
-  `tools/autopilot.py` runs a whole round unattended (teacher runs → dataset → untrained score on
+  `tools/autopilot.py` runs a whole round unattended (`--runs` 4 teacher runs, all but the first
+  with `--explore 0.2` → dataset → untrained score on
   Ollama, then unloads it → finetune/export in `--train-python` → llama-server on 8081 → trained
   score → the trained model alone from the save and every milestone checkpoint short of `LATER` →
   `logs/autopilot/report.md`, each step's output in `logs/autopilot/<step>.log`), by calling the
@@ -79,7 +85,9 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `!goal` when reached ("Goal reached, says the AI"); no steps with a `!goal` and nothing left
   counts as done. `Engine.give_up` drops a `!goal` ("Goal dropped", and the next turn reads
   'Gave up on "…": why. The game may need something else done first.') or, on the objective,
-  tells the next turn to try something else ("Stuck: …"). It fires when a skill ends the same way
+  tells the next turn to try something else ("Stuck: …") and takes that step off the options
+  for the next 10 decisions (`Engine.banned`; all of them if nothing would be left): the trained
+  2B read the note and healed 130 times anyway. It fires when a skill ends the same way
   3 times in a row, or the model makes the same first choice from the same `state` 3 times in its
   last 3 decisions (Oak called the player back after each `travel_to Pallet Town`, with text and
   AUTO steps in between, so the outcomes never lined up).

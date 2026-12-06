@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections import Counter
 import re
 import shutil
 import subprocess
@@ -69,7 +70,8 @@ def answers(url: str) -> bool:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--save", default="saves/pokemon_red.state", help="where the teacher runs start")
-    p.add_argument("--runs", type=int, default=2)
+    p.add_argument("--runs", type=int, default=4, help="teacher runs; all but the first take a random detour "
+                                                          "a fifth of the time (varied places to learn from)")
     p.add_argument("--minutes", type=float, default=45, help="time limit of each teacher run")
     p.add_argument("--play-minutes", type=float, default=15, help="time limit of each checkpoint the model plays")
     p.add_argument("--train-python", default=str(Path.home() / "unsloth_env" / "Scripts" / "python.exe"))
@@ -86,7 +88,7 @@ def main() -> None:
         for n in range(1, args.runs + 1):
             text = run(f"record-{n}", ["tools/checkpoints.py", args.save, *config, "--teacher", "--guidance",
                                        "goals", "--save-milestones", "--speed", "0", "--milestones", "99",
-                                       "--minutes", str(args.minutes)])
+                                       "--minutes", str(args.minutes), "--explore", "0" if n == 1 else "0.2"])
             result = [line for line in text.splitlines() if " in " in line and ("got past" in line or "stuck on" in line)]
             stuck = len(re.findall(r"Stuck:|Goal dropped:", text))
             report.append(f"- run {n}: {result[-1] if result else text.splitlines()[-1] if text else 'no output'}"
@@ -137,7 +139,8 @@ def main() -> None:
                 if answers(f"http://127.0.0.1:{PORT}/v1/models"):
                     break
                 time.sleep(1)
-            trained = ["-c", toml("trained", {"provider": "openai", "openai_url": f"http://localhost:{PORT}/v1"})]
+            trained = ["-c", toml("trained", {"provider": "openai", "model": "trained-2b",
+                                                    "openai_url": f"http://localhost:{PORT}/v1"})]
             scores.append(("trained (llama-server)", run("score-trained", ["tools/evaluate.py", *config, *trained])))  # 6
             report += ["## 7. The trained model playing alone (guidance goals, from each milestone checkpoint)", ""]
             from games.pokemon_red.story import LATER  # past the story the teacher knows: nothing to test
@@ -151,7 +154,10 @@ def main() -> None:
                                                              "--minutes", str(args.play_minutes)])
                 result = [line for line in text.splitlines() if "got past" in line or "stuck on" in line]
                 off = len(re.findall(r"the teacher would have chosen", text))
-                report.append(f"- {result[-1] if result else 'no result (see the log)'}; {off} decisions unlike the teacher's")
+                chosen = Counter(re.findall(r"SKILL (\w+(?: [^:\n]+)?)\n", text)).most_common(3)  # a loop shows here
+                report.append(f"- {result[-1] if result else 'no result (see the log)'}; {off} decisions unlike the "
+                              f"teacher's; {len(re.findall('Stuck:', text))} stuck warnings; most run: "
+                              + ", ".join(f"{step} x{n}" for step, n in chosen))
             report.append("")
         finally:
             proc.terminate()

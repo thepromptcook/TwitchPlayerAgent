@@ -106,7 +106,8 @@ saves/pokemon_red.state --teacher --speed 0 --milestones 9 --minutes 120`. Skill
 time, so `[backend.pyboy] speed = 2` (or more) speeds up a normal run too.
 
 All of it in one command, left to run for a few hours: `python tools/autopilot.py` records teacher
-runs, builds the dataset, scores the untrained model, trains, serves the result with llama-server,
+runs (four by default; all but the first take a random detour a fifth of the time, so the model
+also learns how to get back on track), builds the dataset, scores the untrained model, trains, serves the result with llama-server,
 scores it, lets it play alone from every milestone checkpoint, and writes `logs/autopilot/report.md`
 (every step's output beside it). Close Ollama's chats and your own llama-server first. The steps,
 one by one (on the PC with the GPU; Unsloth in its own Python environment, see `tools/finetune.py`):

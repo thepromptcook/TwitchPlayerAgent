@@ -268,8 +268,9 @@ def options(game) -> list[str]:
         pass
     found += [f"talk_to {name}" for name in places(game)]
     team = party(game)
-    if team:
-        found += ["heal"] + (["train"] if world.wild_cells(game) else [])
+    if team:  # healing a healthy team does nothing: not offered then (the 2b healed 130 times in a row)
+        worn = any(m.hp < m.max_hp or m.status for m in team) or any(pp < 5 for _, pp in team[0].moves)
+        found += (["heal"] if worn else []) + (["train"] if world.wild_cells(game) else [])
     found += [f"walk {d}" for d in DIRECTIONS] + [f"walk {d} all the way" for d in DIRECTIONS]
     found += [f"travel_to {name}" for name in LANDMARKS if map_number(name) != here]  # with no suggestions
     return list(dict.fromkeys(found))

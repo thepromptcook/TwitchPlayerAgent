@@ -60,6 +60,7 @@ class Engine:
         self.progress: list[tuple[str, str]] = []  # (step, how it ended) taken for what it works on
         self.stuck = ""  # said once in the next decision when a step keeps ending the same way
         self.choices: list[tuple[str, str]] = []  # (first step, the game's state) of recent decisions
+        self.banned: dict[str, int] = {}  # step -> decisions it stays off the list after getting stuck on it
         self._stop_skill = threading.Event()
         self.backend: Backend | None = None
         self.recent: deque[str] = deque(maxlen=cfg.overlay.max_lines)  # the overlay's input lines
@@ -294,6 +295,9 @@ class Engine:
         goal = self.goal or self._own_goal(view)
         if self.cfg.ai.guidance == "steps" and view.suggest:  # the game's own next step, first
             view.options = list(dict.fromkeys(view.suggest + view.options))
+        if self.banned:  # a step the AI got stuck on is off the list for a while: a small model ignores
+            view.options = [o for o in view.options if o not in self.banned] or view.options  # "try something else"
+            self.banned = {step: left - 1 for step, left in self.banned.items() if left > 1}
         if goal != self.working_on:  # a new goal, or the story moved on: count afresh
             self.working_on, self.progress = goal, []
             self.planner.previous = ""  # the 9b kept doing the story's steps after "!goal walk down"
@@ -315,11 +319,12 @@ class Engine:
         if decision[1] and view.state:  # the same choice from the same spot: the game won't have it
             self.choices = [*self.choices[-2:], (decision[1][0], view.state)]
             if self.choices.count(self.choices[-1]) == 3:
-                self.give_up(f"chose {decision[1][0]} 3 times and nothing changed (last: {last or 'nothing'})")
+                self.give_up(f"chose {decision[1][0]} 3 times and nothing changed (last: {last or 'nothing'})",
+                             decision[1][0])
                 return
         self.apply_ai(*decision)
 
-    def give_up(self, why: str) -> None:
+    def give_up(self, why: str, step: str = "") -> None:
         """The game won't let a step happen ("!goal leave the building" before Oak gives you a
         Pokémon: he calls you back each time). A !goal is dropped, so the AI goes back to the game's
         objective; without one the next decision is told to try something else."""
@@ -332,6 +337,8 @@ class Engine:
         else:
             log.warning("Stuck: %s", why)
             self.stuck = f"Stuck: {why}. Try something else."
+            if step:  # off the list for the next 10 decisions (the 2b healed 130 times after the note)
+                self.banned[step] = 10
 
     def _own_goal(self, view: View) -> str:
         """The goal without a !goal, by [ai] guidance: the game's next step ("steps"), only the
@@ -408,5 +415,5 @@ class Engine:
                 self.progress.append((step, ended))
                 del self.progress[:-500]
                 if ended and self.progress[-3:] == [(step, ended)] * 3:  # the 9b chose a Pokédex 9 times over
-                    self.give_up(f"{step} ended the same way 3 times in a row ({ended})")
+                    self.give_up(f"{step} ended the same way 3 times in a row ({ended})", step)
             self.pressing = False

@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import random
 import logging
 import os
 import threading
@@ -255,7 +256,10 @@ class Planner:
         started = time.monotonic()
         try:
             if self.cfg.ai.provider == "teacher":  # no model: the game's own next step, else the first option
-                answer = {"summary": goal[:200], "steps": [s for s in suggested if s in allowed] or allowed[:1]}
+                steps = [s for s in suggested if s in allowed] or allowed[:1]
+                if self.cfg.ai.explore and random.random() < self.cfg.ai.explore:  # a detour, so the runs
+                    steps = [random.choice(allowed)]  # recorded differ and show how to get back on track
+                answer = {"summary": goal[:200], "steps": steps}
             elif self.cfg.ai.provider == "ollama":
                 answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
             elif self.cfg.ai.provider == "openai":

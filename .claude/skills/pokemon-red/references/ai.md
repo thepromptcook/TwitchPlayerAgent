@@ -22,7 +22,9 @@
   menu → `b` (close it); the game's options not fast yet → `fast_options` (pokes `wOptions` `D355`
   = `$C1`: fast text, no battle animations, battle style set). A wild battle offers `fight` and
   `run_away`, a question `answer yes`/`answer no`. Free to walk: the story's steps (with guidance
-  "steps"), `travel_to` each way out, `talk_to` everyone and every sign here, `heal`, `train`
+  "steps"), `travel_to` each way out, `talk_to` everyone and every sign here, `heal` (only when
+  someone is hurt or has a status, or a lead's move is under 5 PP: healing a healthy team does
+  nothing, and the trained 2B looped on it), `train`
   (where wild Pokémon are in reach), `walk`, then `travel_to` every `LANDMARKS` place (towns,
   routes, gyms, Pokémon Centers, marts, Oak's Lab, Viridian Forest, Mt. Moon), so with guidance
   "goals" the model can head anywhere itself. `suggested` is recorded at every guidance: the label

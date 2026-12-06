@@ -5,12 +5,12 @@
 
 Every recorded decision becomes one chat example: the run's system prompt, the screen (when one
 was recorded) and the text the model read, and the answer to learn. By default the answer is the
-game's own suggestion where there was one (decisions recorded before suggestions were are left
-out; --as-played keeps everything): the planner the model is
-meant to replace is the teacher, so the 9b's detours don't get learned. Elsewhere (questions,
-battles, chat) it's the model's own answer. The format is the common "messages" one, with
+game's own suggestion (decisions without one are left out: past the story it knows, the teacher
+has no opinion; --as-played keeps everything and the model's own answers): the planner the model is
+meant to replace is the teacher, so the 9b's detours don't get learned. The format is the common "messages" one, with
 images as paths, which Unsloth and similar fine-tuning tools read. Repeats (the same input and
-answer, as a stuck loop makes them) are kept once. Against memorizing: the steps list is shuffled in
+answer, as a stuck loop makes them) are kept once, and a run gives at most 3 examples of the same step
+in the same place (a loop's thousand heals taught the 2b to heal forever). Against memorizing: the steps list is shuffled in
 each example, and the latest 20% of decisions (later parts of the game) go to a separate test file
 that tools/evaluate.py scores a model on.
 """
@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+from collections import Counter
 from pathlib import Path
 
 
@@ -35,22 +36,30 @@ def shuffled(read: str, options: list[str], seed: int) -> str:
     return read.replace(listed, f"Steps you can take now: {'; '.join(mixed)}.")
 
 
+def where(read: str) -> str:
+    """The place a decision was taken in: the status up to its first " at " ("In Mt. Moon B2F")."""
+    status = read.split("<status>")[-1]
+    return status.split(" at ")[0][:60]
+
+
 def examples(recorded: Path, as_played: bool = False):
-    system, seen = "", set()
+    system, seen, places = "", set(), Counter()
     for line in recorded.read_text(encoding="utf-8").splitlines():
         entry = json.loads(line)
         if "system" in entry:  # a run starts
-            system = entry["system"]
+            system, places = entry["system"], Counter()
             continue
         answer = entry["answer"]
-        if not as_played and "suggested" not in entry:  # recorded before the teacher's step was: no label
-            continue
-        if not as_played and entry.get("suggested"):
+        if not as_played:
+            if not entry.get("suggested"):  # no teacher's step: nothing to learn
+                continue
             answer = {"summary": answer["summary"], "steps": entry["suggested"]}
         same = (entry["read"].split("<chat>")[0], tuple(answer["steps"]))
-        if not answer["steps"] or same in seen:  # a stuck loop asks the same thing thousands of times
+        place = (answer["steps"][:1] and answer["steps"][0], where(entry["read"]))
+        if not answer["steps"] or same in seen or places[place] >= 3:  # a stuck loop asks it thousands of times
             continue
         seen.add(same)
+        places[place] += 1
         user = [{"type": "text", "text": shuffled(entry["read"], entry.get("options", []), len(seen))}]
         if entry.get("image"):
             user.insert(0, {"type": "image", "image": str(recorded.parent / entry["image"])})

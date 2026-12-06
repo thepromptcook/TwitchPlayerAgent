@@ -106,6 +106,18 @@ def test_the_ai_gets_a_short_list_that_fits_the_moment():
     assert kanto.ram[0xD355] == 0xC1
 
 
+def test_heal_is_offered_only_when_it_would_do_something():
+    """The trained 2b healed 130 times in a row at full HP."""
+    kanto = Kanto(37, 4, 5)
+    game = game_in(kanto)
+    give_team(kanto, hp=20)
+    assert "heal" not in POKEMON.options(game)
+    give_team(kanto, hp=12)
+    assert "heal" in POKEMON.options(game)
+    give_team(kanto, hp=20, moves=((33, 3),))  # a move nearly out of PP
+    assert "heal" in POKEMON.options(game)
+
+
 def give_team(kanto, level=6, hp=20, max_hp=20, moves=((33, 35),)):
     """A Bulbasaur (grass, poison) at the head of the party."""
     at = 0xD16B

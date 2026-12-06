@@ -64,6 +64,7 @@ class AIConfig:
     screenshots: bool = False
     guidance: str = "steps"
     record: str = "logs/decisions.jsonl"
+    explore: float = 0.0  # provider "teacher": share of decisions that take a random step instead
 
 
 @dataclass

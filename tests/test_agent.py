@@ -224,3 +224,10 @@ def test_a_goal_is_dropped_when_a_skill_ends_the_same_way_three_times():
 
     asyncio.run(asyncio.wait_for(e.run(chat(), LogBackend()), timeout=5))
     assert len(client.calls) == 3 and not e.queue
+
+
+def test_a_step_the_ai_got_stuck_on_is_off_the_list_for_a_while():
+    """A note saying "try something else" didn't stop the 2b: the step itself goes away."""
+    e = Engine(make_cfg(ai={"enabled": True}))
+    e.give_up("heal ended the same way 3 times in a row", "heal")
+    assert e.banned == {"heal": 10} and "Try something else" in e.stuck
