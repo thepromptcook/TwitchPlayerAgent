@@ -281,7 +281,7 @@ class Planner:
         steps = [s for s in answer.get("steps") or [] if s in allowed][: self.cfg.ai.max_presses]
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
-        others = [s for s in allowed if s != DONE]
+        others = [s for s in allowed if s != DONE and s not in steps[:1]]  # a real detour: not its own choice
         explored = bool(self.cfg.ai.explore and others and random.random() < self.cfg.ai.explore)
         if explored:  # a detour, so runs differ (self-play) and show how to get back on track
             steps = [random.choice(others)]
