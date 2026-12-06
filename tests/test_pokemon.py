@@ -85,7 +85,7 @@ def test_a_blocked_walk_names_who_stands_in_the_way(monkeypatch):
     monkeypatch.setitem(MAPS, 47, (tileset, rows, edges, warps, [(0x3D, 2, 2), (0x3D, 3, 3)]))
     kanto = Kanto(47, 2, 3)
     why = world.walk_to(game_in(kanto), {(3, 2)})
-    assert why.startswith("no way there from here: ") and why.endswith(" in the way") and "x 2, y 2" in why
+    assert why.startswith("no way there from here: ") and why.endswith(" in the way") and why.count(" at x ") == 1
 
 
 def test_ledges_are_one_way_down():

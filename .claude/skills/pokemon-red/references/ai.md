@@ -47,8 +47,9 @@ when the lead is under half HP or out of PP for hitting moves → Oak's Parcel a
   then `talk_to` the leader;
 - `progress(game)`: the event flags set in `wEventFlags` (`D747`, `$140` bytes: story beats, trainers
   beaten, badges). Self-play ranks runs by it; it says nothing of what to do next.
-- A walk people block says who: `walk_to` → "no way there from here: a fossil at x 13, y 6 and …
-  in the way"; `travel` then tries another exit, and back on that map ends with "stopped in Mt.
+- A walk people block says who: `walk_to` → "no way there from here: a fossil at x 13, y 6 in the
+  way", the people on the path that crosses the fewest of them (`Grid.path(costly=crowd)`; naming
+  everyone on the way the walls allow listed the nerd and three Rockets too, and the 2B healed); `travel` then tries another exit, and back on that map ends with "stopped in Mt.
   Moon B2F: a fossil at x 13, y 6 … in the only way on (talk to them, or do what they're waiting
   for)". The blocked exits (`world.CLOSED`) last one `travel_to` or `heal`, across the restarts
   after each battle (they were lost at every battle, and the trained 2B's trip timed out in B2F

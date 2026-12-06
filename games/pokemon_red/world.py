@@ -149,10 +149,11 @@ class Walls:
                 "left": [(0, y) for y in range(h)], "right": [(w - 1, y) for y in range(h)]}[direction]
         return {cell for cell in line if self.open(cell)}
 
-    def path(self, start, goals, avoid=frozenset(), blocked=frozenset()) -> list[str] | None:
+    def path(self, start, goals, avoid=frozenset(), blocked=frozenset(), costly=frozenset()) -> list[str] | None:
         """Directions to the cheapest goal: around walls, people and `avoid`, never along a move
-        that bumped (`blocked`), down ledges (one way); tall grass costs more (wild battles). A goal
-        needn't look walkable (a door), and may be just past the map's edge."""
+        that bumped (`blocked`), down ledges (one way); tall grass costs more (wild battles), and a
+        step in `costly` far more (through as few people as can be). A goal needn't look walkable (a
+        door), and may be just past the map's edge."""
         best, came, todo = {start: 0}, {start: None}, [(0, start)]
         while todo:
             cost, cell = heapq.heappop(todo)
@@ -169,7 +170,7 @@ class Walls:
                     continue
                 if nxt not in goals and not (self.open(nxt) and self.inside(nxt)):
                     continue
-                total = cost + 1 + (3 if self.tiles.get(nxt) == self.grass else 0)
+                total = cost + 1 + (3 if self.tiles.get(nxt) == self.grass else 0) + (1000 if nxt in costly else 0)
                 if total < best.get(nxt, 1 << 30):
                     best[nxt], came[nxt] = total, (cell, d)
                     heapq.heappush(todo, (total, nxt))
@@ -418,7 +419,8 @@ def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str
         crowd = {(x, y) for _, x, y in people(game)} - goals
         directions = grid.path(here, goals, set(avoid) | crowd, blocked)
         if not directions:
-            return "no way there from here" + in_the_way(game, grid, here, grid.path(here, goals, set(avoid), blocked))
+            return "no way there from here" + in_the_way(game, grid, here,
+                                                          grid.path(here, goals, set(avoid), blocked, crowd))
         straight, cell = 0, here  # the same way, no ledge to jump, then hold it down
         for d in directions:
             nxt, jump = next((n, j) for way, n, j in grid.moves(cell) if way == d)
@@ -431,8 +433,9 @@ def walk_to(game, goals: set, avoid: set = frozenset(), tries: int = 300) -> str
 
 
 def in_the_way(game, grid, start: tuple[int, int], directions) -> str:
-    """Who stands on the way the walls would allow (": a fossil at x 13, y 6 in the way"), so the AI
-    reads what to deal with instead of a bare "no way"."""
+    """Who stands on the way the walls would allow, through as few people as can be (": a fossil at
+    x 13, y 6 in the way", not every trainer in the cave), so the AI reads what to deal with
+    instead of a bare "no way"."""
     cells, cell = set(), start
     for d in directions or []:
         cell = next(n for way, n, _ in grid.moves(cell) if way == d)
