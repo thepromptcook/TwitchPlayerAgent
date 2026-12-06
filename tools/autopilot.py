@@ -5,11 +5,16 @@ beside it).
     python tools/autopilot.py                       # the whole round
     python tools/autopilot.py --skip-record         # train and test on what's already recorded
     python tools/autopilot.py --skip-train          # test the model trained last time
+    python tools/autopilot.py --skip-record --hold-out "Badges: [1-8]"
+                                                    # memorizing or learning? Train on the game up to
+                                                    # Brock only, then test it on the Misty stretch
 
 1. Record: --runs teacher runs from your save (saves/pokemon_red.state) to the end of the story the
    teacher knows, as fast as the emulator goes, with a checkpoint at each milestone. Each run
    differs a little (wild battles, timing), which is what training needs.
-2. Dataset: tools/dataset.py (the latest 20% of decisions kept out, to test on).
+2. Dataset: tools/dataset.py (the latest 20% of decisions kept out, to test on; with --hold-out,
+   every decision that matches it instead, so the scores and the play from that stretch's
+   checkpoint are on a part of the game the model never trained on).
 3. Untrained score: tools/evaluate.py on the Ollama model in config.toml (if Ollama runs), which is
    then unloaded so training has the GPU.
 4. Train: tools/finetune.py, then --export, with the Python of --train-python (Unsloth).
@@ -77,6 +82,8 @@ def main() -> None:
     p.add_argument("--train-python", default=str(Path.home() / "unsloth_env" / "Scripts" / "python.exe"))
     p.add_argument("--skip-record", action="store_true")
     p.add_argument("--skip-train", action="store_true")
+    p.add_argument("--hold-out", metavar="REGEX", help='train without the decisions that match it and test '
+                   'on them ("Badges: [1-8]": the model never sees the game after Brock)')
     args = p.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     config = ["-c", "config.toml"] if (ROOT / "config.toml").is_file() else []
@@ -95,8 +102,12 @@ def main() -> None:
                           f" ({stuck} stuck warnings)")
         report.append("")
 
-    text = run("dataset", ["tools/dataset.py"])  # 2
+    text = run("dataset", ["tools/dataset.py", *(["--hold-out", args.hold_out] if args.hold_out else [])])  # 2
     report += ["## 2. Dataset", "", text.strip().splitlines()[-1] if text.strip() else "no output", ""]
+    if args.hold_out:
+        report += [f"Held out of training: every decision matching `{args.hold_out}`. The scores below and the "
+                   "play from checkpoints in that stretch are on a part of the game the model never saw: "
+                   "passing there is learning, not memorizing.", ""]
 
     scores = []
     ollama = config and answers("http://localhost:11434/api/tags")

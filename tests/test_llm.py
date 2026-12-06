@@ -112,6 +112,21 @@ def test_each_decision_is_recorded_to_learn_from(tmp_path):
     assert plain[1]["content"].startswith("<goal>beat Brock</goal>") and all(isinstance(m["content"], str) for m in plain)
 
 
+def test_a_stretch_of_the_game_can_be_held_out_to_test_on(tmp_path):
+    import subprocess
+    import sys
+    lines = [{"system": "play"}] + [
+        {"read": f"<status>In Route {n} at x 1, y 3. Badges: {n // 3}.</status>", "options": ["heal"],
+         "answer": {"summary": "", "steps": ["heal"]}, "suggested": ["heal"]} for n in range(6)]
+    (tmp_path / "d.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    out = subprocess.run([sys.executable, "tools/dataset.py", str(tmp_path / "d.jsonl"), "-o",
+                          str(tmp_path / "set.jsonl"), "--hold-out", "Badges: [1-8]"], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    train = (tmp_path / "set.jsonl").read_text(encoding="utf-8").splitlines()
+    test = (tmp_path / "set-test.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(train) == 3 and len(test) == 3 and all("Badges: 1" in line for line in test)
+
+
 def test_a_loop_gives_at_most_three_examples_of_a_step_in_a_place(tmp_path):
     import importlib.util
     spec = importlib.util.spec_from_file_location("dataset", "tools/dataset.py")

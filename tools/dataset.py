@@ -12,7 +12,8 @@ images as paths, which Unsloth and similar fine-tuning tools read. Repeats (the 
 answer, as a stuck loop makes them) are kept once, and a run gives at most 3 examples of the same step
 in the same place (a loop's thousand heals taught the 2b to heal forever). Against memorizing: the steps list is shuffled in
 each example, and the latest 20% of decisions (later parts of the game) go to a separate test file
-that tools/evaluate.py scores a model on.
+that tools/evaluate.py scores a model on; with --hold-out "Badges: [1-8]", everything after Brock
+does instead, so the model is trained on one stretch and tested on one it never saw.
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -75,15 +77,24 @@ def main() -> None:
     p.add_argument("--as-played", action="store_true", help="learn the model's answers, not the suggestions")
     p.add_argument("--test", type=float, default=0.2,
                    help="the latest share of decisions kept out of training, to test on (tools/evaluate.py)")
+    p.add_argument("--hold-out", metavar="REGEX", help='instead of --test, keep every decision whose input '
+                   'matches out ("Badges: [1-8]": everything after Brock), so the test is a part of the game '
+                   'the model never saw')
     args = p.parse_args()
     found = list(examples(args.recorded, args.as_played))
-    cut = len(found) - int(len(found) * args.test)  # the latest part of the game: tests what carries over
+    if args.hold_out:
+        unseen = re.compile(args.hold_out)
+        kept = [e for e in found if unseen.search(e["messages"][1]["content"][-1]["text"])]
+        train = [e for e in found if not unseen.search(e["messages"][1]["content"][-1]["text"])]
+    else:
+        cut = len(found) - int(len(found) * args.test)  # the latest part of the game: tests what carries over
+        train, kept = found[:cut], found[cut:]
     test = args.out.with_name(args.out.stem + "-test.jsonl")
-    for path, part in ((args.out, found[:cut]), (test, found[cut:])):
+    for path, part in ((args.out, train), (test, kept)):
         path.write_text("".join(json.dumps(e, ensure_ascii=False) + "\n" for e in part), encoding="utf-8")
     pictures = sum(any(part.get("type") == "image" for part in e["messages"][1]["content"]) for e in found)
-    print(f"{cut} examples to train on in {args.out}, {len(found) - cut} kept out to test on in {test} "
-          f"({pictures} with the screen)")
+    print(f"{len(train)} examples to train on in {args.out}, {len(kept)} kept out to test on in {test}"
+          f"{f' (all that match {args.hold_out!r})' if args.hold_out else ''} ({pictures} with the screen)")
 
 
 if __name__ == "__main__":

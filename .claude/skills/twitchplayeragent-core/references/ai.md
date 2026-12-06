@@ -49,7 +49,10 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `logs/autopilot/report.md`, each step's output in `logs/autopilot/<step>.log`), by calling the
   other tools as subprocesses with config layers (`logs/autopilot/*.toml`).
   Against memorizing: `tools/dataset.py` shuffles the steps list in each example and keeps the
-  latest 20% of decisions (later parts of the game) out, in `logs/dataset-test.jsonl`;
+  latest 20% of decisions (later parts of the game) out, in `logs/dataset-test.jsonl`, or with
+  `--hold-out REGEX` (autopilot passes it on) every decision whose input matches: `"Badges: [1-8]"`
+  trains on the game up to Brock and tests on the Misty stretch, a part it never saw (round 2 had
+  107 examples before Brock, 209 after);
   `tools/evaluate.py` scores a model on them (agreement with the teacher's step, time, the
   disagreements) in minutes without the game; finetune does one pass by default. `Planner.decide`
   logs "(the teacher would have chosen: ...)" whenever a model's first step isn't the teacher's.
