@@ -21,6 +21,8 @@ file (or package: a folder with __init__.py, e.g. games/pokemon_red/) may also d
 - milestone(game) -> str: the bigger goal that step is part of, for [ai] guidance = "goals";
 - suggest(game) -> list[str]: the steps that do the objective, offered first with guidance "steps";
 - look(game) -> str: more detail for the streamer's !look (e.g. a map of the walls).
+- progress(game) -> int: how far the game has come by its own record (Pokémon: event flags set),
+  which tools/checkpoints.py reports and self-play ranks runs by.
 See references/ai.md in the core skill.
 """
 

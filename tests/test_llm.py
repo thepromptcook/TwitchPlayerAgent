@@ -333,3 +333,41 @@ def test_a_slow_local_model_doesnt_hold_up_quitting():
 
     asyncio.run(give_up())  # asyncio.run's shutdown would join a to_thread worker for 30 s
     assert time.monotonic() - started < 2
+
+
+def test_self_play_learns_from_its_own_best_runs(tmp_path):
+    """No teacher: the model's own answers in the runs that made the most progress, judged by the game."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("dataset", "tools/dataset.py")
+    dataset = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dataset)
+
+    def decision(place, answer, suggested, explored=False):
+        return {"read": f"<status>In {place} at x 1, y 1.</status>", "options": ["heal", "train", "travel_to Gym"],
+                "answer": {"summary": "", "steps": [answer]}, "suggested": [suggested],
+                **({"explored": True} if explored else {})}
+
+    lines = [{"system": "play", "model": dataset.TEACHER}, decision("Route 1", "heal", "heal"),
+             {"system": "play", "model": "trained-2b"}, decision("Route 2", "train", "heal"),
+             decision("Route 3", "heal", "heal", explored=True),
+             {"end": {"checkpoint": "a.state", "progress": 20, "minutes": 2}},
+             {"system": "play", "model": "trained-2b"}, decision("Route 4", "heal", "train"),
+             {"end": {"checkpoint": "a.state", "progress": 2, "minutes": 2}}]
+    (tmp_path / "d.jsonl").write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+    labels = lambda **how: [(json.loads(e["messages"][2]["content"])["steps"][0], dataset.where(
+        e["messages"][1]["content"][-1]["text"])) for e in dataset.examples(tmp_path / "d.jsonl", **how)]
+    assert labels(own=True) == [("heal", "In Route 1"), ("train", "In Route 2")]  # the better run, no detour
+    assert labels(own=True, no_teacher=True) == [("train", "In Route 2")]
+    assert labels() == [("heal", "In Route 1"), ("heal", "In Route 2"), ("heal", "In Route 3"), ("train", "In Route 4")]
+
+
+def test_explore_takes_a_random_step_and_says_so(tmp_path):
+    cfg = ai_cfg()
+    cfg.ai.record, cfg.ai.explore = str(tmp_path / "d.jsonl"), 1.0
+    p = Planner(cfg, FakeClient({"summary": "up we go", "steps": ["up"]}))
+    summary, steps = asyncio.run(p.decide("beat Brock", options=["up", "down"]))
+    assert steps == ["down"]  # the only other step
+    lines = [json.loads(line) for line in open(cfg.ai.record, encoding="utf-8")]
+    assert lines[1]["explored"] is True
+    p.end_run({"checkpoint": "a.state", "progress": 3, "minutes": 1.0})
+    assert json.loads(open(cfg.ai.record, encoding="utf-8").read().splitlines()[-1])["end"]["progress"] == 3

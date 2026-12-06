@@ -35,8 +35,19 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   `[ai] provider = "teacher"`: no model, `Planner.decide` answers the game's `suggested` steps (else
   the first option), recorded like any decision: checks the skills and story fast, and with
   `--speed 0` records runs to fine-tune on far faster than real time. `--explore 0.2` (`[ai]
-  explore`) has the teacher take a random allowed step a fifth of the time, so runs differ and
-  record how the teacher gets back on track (states a model's mistakes lead to).
+  explore`, any provider) takes a random allowed step a fifth of the time ("(exploring: …)",
+  recorded with `"explored": true`), so runs differ and record how to get back on track. Each
+  replay ends with an `{"end": {...}}` line in `[ai] record` (`Planner.end_run`: checkpoint,
+  milestones, `progress` made by the game's own `progress` hook, minutes); `--times N` replays each
+  checkpoint N times.
+- Self-play (the way past the teacher, and off it): `autopilot --self-play N` serves the trained
+  model, plays the save and every milestone checkpoint (also past `LATER`) N times with
+  `--explore 0.2`, then `dataset.py --own` learns its own answers from the runs that made the most
+  progress a minute from each checkpoint (`best()`: the better half, progress > 0; its random
+  detours and the worse runs left out), the teacher's labels elsewhere (`--no-teacher`: none).
+  The judge is the game's record (Pokémon: event flags set), not story code, so it works where
+  the teacher knows nothing. Expert iteration, the way the 2025 RL agents beat Pokémon Red with
+  game-reward signals, but over skills, so far fewer runs.
 - Training a local model on it (the way toward one model playing alone): teacher runs at
   `--guidance goals` record inputs as the model will see them with the teacher's step as the label;
   `tools/dataset.py` makes chat examples; `tools/finetune.py` (Unsloth, run on the owner's PC, not
@@ -122,7 +133,8 @@ that do the how; then it picks well. Pokémon's version: the pokemon-red skill's
   (`Skill.takes_target`) is a step like "talk_to Professor Oak": the press worker splits at the
   first space. Optional hooks: `state(game)`, `options(game)` (the steps that make sense now),
   `objective(game)` (the goal without a `!goal`), `milestone(game)`, `suggest(game)` (see
-  guidance), `look(game)` (extra for `!look`). Skill names
+  guidance), `look(game)` (extra for `!look`), `progress(game)` (a number that grows as the game
+  goes on, by its own record: what self-play ranks runs by). Skill names
   must not clash with commands. GTA: minimap route reading + `drive_route`, `run_route`,
   `shoot_nearest`, `pick_lock`.
 - `Game`, what a skill gets: `frame()` (a `Frame`: `rgb(x, y)`), `press(*commands)` in chat words,

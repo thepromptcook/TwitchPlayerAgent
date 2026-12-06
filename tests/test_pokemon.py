@@ -116,6 +116,14 @@ def test_the_ai_gets_a_short_list_that_fits_the_moment():
     assert kanto.ram[0xD355] == 0xC1
 
 
+def test_progress_is_the_games_own_record_of_story_flags():
+    kanto = Kanto(37, 4, 5)
+    game = game_in(kanto)
+    before = POKEMON.progress(game)
+    kanto.ram[0xD747 + 9] = 0b101  # two event flags set
+    assert POKEMON.progress(game) == before + 2
+
+
 def test_heal_is_offered_only_when_it_would_do_something():
     """The trained 2b healed 130 times in a row at full HP."""
     kanto = Kanto(37, 4, 5)

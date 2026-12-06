@@ -227,6 +227,13 @@ class Planner:
         except OSError as exc:
             log.warning("Can't record decisions to %s: %s", self.cfg.ai.record, exc)
 
+    def end_run(self, result: dict) -> None:
+        """The run's result after its decisions in [ai].record (tools/checkpoints.py: how much
+        progress, how long), so self-play can learn from the runs that went best."""
+        if self.cfg.ai.record and self.recorded:
+            with open(self.cfg.ai.record, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"end": result}) + "\n")
+
     def add(self, msg: ChatMessage) -> None:
         self.buffer.append(msg)
         del self.buffer[:-20000]  # bounded if the loop stalls
@@ -256,10 +263,7 @@ class Planner:
         started = time.monotonic()
         try:
             if self.cfg.ai.provider == "teacher":  # no model: the game's own next step, else the first option
-                steps = [s for s in suggested if s in allowed] or allowed[:1]
-                if self.cfg.ai.explore and random.random() < self.cfg.ai.explore:  # a detour, so the runs
-                    steps = [random.choice(allowed)]  # recorded differ and show how to get back on track
-                answer = {"summary": goal[:200], "steps": steps}
+                answer = {"summary": goal[:200], "steps": [s for s in suggested if s in allowed] or allowed[:1]}
             elif self.cfg.ai.provider == "ollama":
                 answer = await in_daemon_thread(self._call_ollama, content, image, answer_schema(allowed))
             elif self.cfg.ai.provider == "openai":
@@ -277,11 +281,17 @@ class Planner:
         steps = [s for s in answer.get("steps") or [] if s in allowed][: self.cfg.ai.max_presses]
         if DONE in steps:
             steps = steps[: steps.index(DONE) + 1]  # nothing after done
+        others = [s for s in allowed if s != DONE]
+        explored = bool(self.cfg.ai.explore and others and random.random() < self.cfg.ai.explore)
+        if explored:  # a detour, so runs differ (self-play) and show how to get back on track
+            steps = [random.choice(others)]
+            log.info("  (exploring: %s)", steps[0])
         if suggested and steps and steps[0] not in suggested and self.cfg.ai.provider != "teacher":
             log.info("  (the teacher would have chosen: %s)", "; ".join(suggested))  # a mistake shows at once
         self.previous = summary or self.previous
         self.record({"read": content, "options": allowed, "suggested": list(suggested),
-                     "answer": {"summary": summary, "steps": steps}}, frame)
+                     "answer": {"summary": summary, "steps": steps}, **({"explored": True} if explored else {})},
+                    frame)
         log.info("AI (%.1f s): %s -> %s", time.monotonic() - started, summary, counted(steps) or "carry on")
         return summary, steps
 

@@ -11,7 +11,10 @@ a test set to measure a model on from every part of the story. --teacher plays t
 (provider "teacher"): it shows whether the skills and the story get there, and at --speed 0 (as
 fast as the emulator goes) it records a run to learn from far faster than real time. One line per run goes to logs/checkpoints.csv: when, checkpoint, model, guidance, the milestone
 it started on, the one it ended on, whether it got past, minutes. Its decisions go to [ai].record
-like any run's, and logs/last-run.log is the last checkpoint's log. Pokémon only: a console game
+like any run's, followed by the run's result (progress made: the game's own `progress` hook, event
+flags set for Pokémon); --times N plays each checkpoint N times and --explore makes a share of the
+decisions random, which is how self-play gets varied runs to learn from (tools/autopilot.py
+--self-play). logs/last-run.log is the last checkpoint's log. Pokémon only: a console game
 can't be put back to a saved moment.
 """
 
@@ -40,12 +43,14 @@ RESULTS = Path("logs/checkpoints.csv")
 
 def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, milestones: int = 1,
            teacher: bool = False, show: bool = False, save_milestones: bool = False,
-           guidance: str = "", explore: float = 0.0) -> tuple[str, str, float]:
-    """(milestone at the start, milestone at the end, minutes taken) for one checkpoint."""
+           guidance: str = "", explore: float = 0.0) -> tuple[str, str, float, int]:
+    """(milestone at the start, milestone at the end, minutes taken, progress made) for one
+    checkpoint. The result goes to [ai].record after the run's decisions."""
     cfg = load_config(configs)
     cfg.ai.enabled, cfg.overlay.enabled = True, False
+    cfg.ai.explore = explore
     if teacher:
-        cfg.ai.provider, cfg.ai.explore = "teacher", explore
+        cfg.ai.provider = "teacher"
     cfg.ai.guidance = guidance or cfg.ai.guidance
     p = cfg.backend.pyboy
     p.window, p.speed, p.state_file = ("SDL2" if show else "null"), speed, "logs/checkpoint-run.state"
@@ -54,7 +59,8 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
     backend, engine, stop = make_backend(cfg), Engine(cfg), threading.Event()
     backend.on_frame = engine.screen.set  # the screens recorded with each decision
     where = engine.hook("milestone") or engine.hook("objective")
-    seen = {"start": "", "end": ""}
+    progress = engine.hook("progress") or (lambda game: 0)
+    seen = {"start": "", "end": "", "first": None, "last": 0}
 
     async def nobody_chats():
         while not stop.is_set():
@@ -73,7 +79,8 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
         passed = lost = 0
         while not stop.is_set() and time.monotonic() < deadline:
             try:
-                now = where(game)
+                now, seen["last"] = where(game), progress(game)
+                seen["first"] = seen["last"] if seen["first"] is None else seen["first"]
             except NotImplementedError:  # the emulator isn't up yet
                 now = ""
             if now and now != seen["end"]:
@@ -99,7 +106,11 @@ def replay(configs: list[str], checkpoint: Path, minutes: float, speed: int, mil
     threading.Thread(target=watch, daemon=True).start()
     backend.run_main_loop(stop)
     backend.stop()
-    return seen["start"], seen["end"], (time.monotonic() - began) / 60
+    took, made = (time.monotonic() - began) / 60, seen["last"] - (seen["first"] or 0)
+    engine.planner.end_run({"checkpoint": checkpoint.name, "started on": seen["start"], "ended on": seen["end"],
+                            "got past": bool(seen["start"] and seen["end"] != seen["start"]),
+                            "progress": made, "minutes": round(took, 2), "explore": explore})
+    return seen["start"], seen["end"], took, made
 
 
 def main() -> None:
@@ -114,7 +125,8 @@ def main() -> None:
     p.add_argument("--guidance", choices=["steps", "goals", "none"],
                    help="what the model reads (default: your config); with --teacher, what gets recorded")
     p.add_argument("--explore", type=float, default=0.0,
-                   help="with --teacher: share of decisions that take a random step (varied runs to learn from)")
+                   help="share of decisions that take a random step (varied runs to learn from: --teacher, self-play)")
+    p.add_argument("--times", type=int, default=1, help="play each checkpoint this many times (self-play)")
     p.add_argument("--save-milestones", action="store_true",
                    help="keep a checkpoint each time a milestone is reached (logs/<checkpoint>-m<n>-....state)")
     args = p.parse_args()
@@ -127,12 +139,12 @@ def main() -> None:
     if problem:
         raise SystemExit(f"The AI can't run: {problem}")
     new, listener = not RESULTS.is_file(), setup_logging(False)
-    for checkpoint in args.checkpoints:
-        start, end, took = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher, args.show, args.save_milestones, args.guidance or "",
-                                   args.explore)
+    for checkpoint in [c for c in args.checkpoints for _ in range(args.times)]:
+        start, end, took, made = replay(configs, checkpoint, args.minutes, args.speed, args.milestones, args.teacher,
+                                        args.show, args.save_milestones, args.guidance or "", args.explore)
         got_past = bool(start and end and end != start)
         print(f"{checkpoint.name}: {'got past' if got_past else 'stuck on'} \"{start}\" in {took:.1f} min"
-              + (f" (now: {end})" if got_past else ""))
+              + (f" (now: {end})" if got_past else "") + f" (progress +{made})")
         RESULTS.parent.mkdir(exist_ok=True)
         with open(RESULTS, "a", newline="", encoding="utf-8") as fh:
             row = csv.writer(fh)

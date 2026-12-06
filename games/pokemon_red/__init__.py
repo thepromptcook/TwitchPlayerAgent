@@ -18,7 +18,7 @@ from . import battle, story, world
 from .data import MAPS
 from .menus import advance_text as read_text
 from .menus import choose, question
-from .ram import (BATTLE_MON, DIRECTIONS, ENEMY_MON, FAST, MAP, OPTIONS, bag, badges, cursor, facing,
+from .ram import (BATTLE_MON, DIRECTIONS, ENEMY_MON, EVENT_FLAGS, FAST, MAP, OPTIONS, bag, badges, cursor, facing,
                   fighter, find, in_battle, money, party, position, scene, screen_text, text_up, tiles)
 from .world import map_name, map_number, places
 
@@ -240,6 +240,12 @@ def objective(game) -> str:
 def milestone(game) -> str:
     """The part of the story that step belongs to ("Beat Brock..."), for [ai] guidance = "goals"."""
     return story.milestone(game)
+
+
+def progress(game) -> int:
+    """How far the game has come, by its own record: the event flags set (story beats, trainers
+    beaten, badges). Self-play ranks runs by it; it knows nothing of what comes next."""
+    return sum(bin(game.memory(EVENT_FLAGS + i)).count("1") for i in range(0x140))
 
 
 def suggest(game) -> list[str]:

@@ -51,7 +51,7 @@ screenshots = false     # send a picture of the game with each decision (Pokémo
 # How much the game's own planner helps (Pokémon): "steps" names the next step and offers it first,
 # "goals" only the next milestone ("beat Brock"), "none" nothing: the model works it out
 guidance = "steps"
-explore = 0.0           # provider "teacher" only: share of decisions that take a random step (varied recordings)
+explore = 0.0           # share of decisions that take a random step instead (varied runs to learn from)
 record = "logs/decisions.jsonl"  # every decision (what the model read and answered, the screen in frames/), to learn from; "" = off
 
 [backend]

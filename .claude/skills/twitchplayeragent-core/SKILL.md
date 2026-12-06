@@ -26,7 +26,7 @@ standard library only (extras: `pyboy`, `keyboard`, `gamepad`, `claude`, `dev`).
 | `modes.py` | `ModeMeter` (80/50 switch), `DemocracyTally` | [rules](references/rules.md) |
 | `engine.py` | `Engine`: `handle`, `tick`, `force_mode`, `set_ticker`, `set_goal`, `look`, `save`, `apply_ai`, `view`, `overlay_state`, `run` | [rules](references/rules.md), [ai](references/ai.md) |
 | `llm.py` | AI mode's planner: `Planner`, prompt, Claude and Ollama calls, `unavailable` | [ai](references/ai.md) |
-| `agent.py` | AI mode's skills and eyes: `Frame`, `Screen`, `WindowCapture`, `Game`, `@skill`, `load_skills` (and its hooks: `state`, `options`, `objective`, `look`), `run_skill` | [ai](references/ai.md) |
+| `agent.py` | AI mode's skills and eyes: `Frame`, `Screen`, `WindowCapture`, `Game`, `@skill`, `load_skills` (and its hooks: `state`, `options`, `objective`, `milestone`, `suggest`, `look`, `progress`), `run_skill` | [ai](references/ai.md) |
 | `chat.py` | `TwitchIrcChat` (anonymous IRC), `StdinChat` | [io](references/io.md) |
 | `backends.py` | `PyBoyBackend`, `KeyboardBackend`, `GamepadBackend`, `LogBackend` | [io](references/io.md) |
 | `overlay.py` + `overlay.html` | local web server + the OBS page | [io](references/io.md) |

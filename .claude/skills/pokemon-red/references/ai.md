@@ -45,6 +45,8 @@ when the lead is under half HP or out of PP for hitting moves → Oak's Parcel a
   rate 25 (a battle every ~10 steps), Routes 3 and 4 rate 20, Mt. Moon 10, Viridian Forest 8;
 - in the town: heal to full HP, and PP when the super effective moves have under 5, then the gym,
   then `talk_to` the leader;
+- `progress(game)`: the event flags set in `wEventFlags` (`D747`, `$140` bytes: story beats, trainers
+  beaten, badges). Self-play ranks runs by it; it says nothing of what to do next.
 - A walk people block says who: `walk_to` → "no way there from here: a fossil at x 13, y 6 and …
   in the way"; `travel` then tries another exit, and back on that map ends with "stopped in Mt.
   Moon B2F: a fossil at x 13, y 6 … in the only way on (talk to them, or do what they're waiting
